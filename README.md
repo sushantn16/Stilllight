@@ -6,6 +6,8 @@
 
 > A minimal, automated pipeline that transforms your local photo folder into a live, auto-updating web gallery.
 
+**Live:** [iamsushant.dev/photos](https://iamsushant.dev/photos/) · **Write-up:** [A photo gallery that publishes itself](https://iamsushant.dev/writing/a-gallery-that-publishes-itself/)
+
 ## ✨ Features
 
 - 🚀 **Instant Publishing**: Drop a photo → it appears live on your site
@@ -113,7 +115,7 @@ npm run deploy
 ---
 
 <div align="center">
-  <p>Made with ❤️ for photographers who love automation</p>
+  <p>Made with ❤️ for photographers who love automation, by <a href="https://iamsushant.dev/">Sushant Nandwani</a></p>
   <p>
     <a href="#-photo-gallery-automation">⬆️ Back to top</a>
   </p>
