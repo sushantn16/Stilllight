@@ -1,6 +1,6 @@
 import sharp from "sharp";
 import { globby } from "globby";
-import { mkdir, writeFile } from "fs/promises";
+import { mkdir, readFile, writeFile } from "fs/promises";
 import { basename } from "path";
 import exifr from "exifr";
 
@@ -33,7 +33,9 @@ for (const f of files) {
   // Read a few EXIF fields (GPS omitted by default)
   let exif = {};
   try {
-    const raw = await exifr.parse(f, { gps: true });
+    // Pass a buffer, not the path: given a path, exifr leaves a FileHandle for the garbage collector,
+    // which Node 26 treats as an error (ERR_INVALID_STATE) and the whole build stops.
+    const raw = await exifr.parse(await readFile(f), { gps: true });
     if (raw) {
       const pick = (k) => raw?.[k];
       exif = {
