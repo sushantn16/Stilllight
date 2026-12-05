@@ -14,6 +14,12 @@ export default defineConfig({
   site: 'https://iamsushant.dev',
   base: onGitHubPages ? `/${repo}/` : '/photos/',
   outDir: onGitHubPages ? './dist' : './site/photos',
+  // The build reads the 1600px originals from R2 and writes right-sized WebP files (src/lib/photos.ts).
+  // The stylesheet is ~3 KB: inline it so it doesn't block the first paint (the portfolio does the same).
+  build: { inlineStylesheets: 'always' },
+  image: {
+    domains: ['pub-a92fe7c6ece0458c914ad88d5101a063.r2.dev'],
+  },
   // The same faces as iamsushant.dev, self-hosted with metric-matched fallbacks.
   experimental: {
     fonts: [
@@ -30,7 +36,7 @@ export default defineConfig({
         provider: fontProviders.fontsource(),
         name: 'Geist',
         cssVariable: '--font-geist',
-        weights: ['100 900'],
+        weights: [400], // the gallery only uses 400; a static file is smaller than the variable range
         styles: ['normal'],
         subsets: ['latin'],
         fallbacks: ['system-ui', 'sans-serif'],
@@ -39,7 +45,7 @@ export default defineConfig({
         provider: fontProviders.fontsource(),
         name: 'Geist Mono',
         cssVariable: '--font-geist-mono',
-        weights: ['100 900'],
+        weights: [400], // the gallery only uses 400; a static file is smaller than the variable range
         styles: ['normal'],
         subsets: ['latin'],
         fallbacks: ['ui-monospace', 'monospace'],

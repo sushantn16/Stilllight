@@ -10,6 +10,10 @@ const exec = promisify(execFile);
 const ORIGINALS = path.resolve("originals");
 const BUILD_CMD = ["npm", ["run", "build:images"]];
 const UPLOAD_CMD = ["npm", ["run", "upload:r2"]];
+// The site renders the gallery at build time from the R2 manifest, so a new photo shows up after a deploy.
+// Needs `npx wrangler login` once on this machine. Set STILLLIGHT_DEPLOY=0 to only upload.
+const DEPLOY_CMD = ["npm", ["run", "deploy"]];
+const SHOULD_DEPLOY = process.env.STILLLIGHT_DEPLOY !== "0";
 
 let processing = false;
 let queued = false;
@@ -44,6 +48,14 @@ async function processNewImages() {
     await run(BUILD_CMD);
     await run(UPLOAD_CMD);
     console.log("✅ Uploaded and manifest updated");
+    if (SHOULD_DEPLOY) {
+      try {
+        await run(DEPLOY_CMD);
+        console.log("🚀 Deployed: the new photo is live");
+      } catch {
+        console.error("⚠️  Uploaded, but the deploy failed. Run `npm run deploy`, or retry the latest build in Cloudflare.");
+      }
+    }
   } catch (e) {
     console.error("❌ Error during build/upload", e);
   } finally {
