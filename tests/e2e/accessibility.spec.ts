@@ -2,34 +2,24 @@ import { test, expect } from '@playwright/test';
 
 test.describe('Accessibility', () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/photos/');
     await page.waitForSelector('.card', { timeout: 10000 });
   });
 
-  test('should have proper ARIA attributes on main content', async ({ page }) => {
-    const mainElement = page.locator('#app');
-    await expect(mainElement).toHaveAttribute('aria-busy');
+  // The grid is rendered at build time, so there is no loading state to announce.
+  test('should render the gallery as a list of links', async ({ page }) => {
+    await expect(page.locator('ul#grid')).toHaveAttribute('aria-label', 'Photos');
+    const firstCard = page.locator('ul#grid > li.card').first();
+    await expect(firstCard.locator('a.card-link')).toHaveAttribute('href', /\.webp$/);
   });
 
-  test('should have ARIA live region for photo count', async ({ page }) => {
-    const photoCount = page.locator('#photo-count');
-    await expect(photoCount).toHaveAttribute('role', 'status');
-    await expect(photoCount).toHaveAttribute('aria-live', 'polite');
-  });
-
-  test('should have ARIA live region for loader', async ({ page }) => {
-    const loader = page.locator('#loader');
-    await expect(loader).toHaveAttribute('role', 'status');
-    await expect(loader).toHaveAttribute('aria-live', 'polite');
-  });
-
-  test('should have semantic list structure for gallery', async ({ page }) => {
-    const grid = page.locator('#grid');
-    await expect(grid).toHaveAttribute('role', 'list');
-
-    const cards = page.locator('.card');
-    const firstCard = cards.first();
-    await expect(firstCard).toHaveAttribute('role', 'listitem');
+  test('should describe every photo with written alt text', async ({ page }) => {
+    const alts = await page.locator('.card img').evaluateAll((imgs) => imgs.map((i) => i.getAttribute('alt') ?? ''));
+    expect(alts.length).toBeGreaterThan(0);
+    for (const alt of alts) {
+      expect(alt.length).toBeGreaterThan(10);
+      expect(alt).not.toMatch(/^SONY|DSC-RX100/);
+    }
   });
 
   test('should have proper dialog attributes', async ({ page }) => {

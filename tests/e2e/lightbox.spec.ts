@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 
 test.describe('Lightbox Functionality', () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/photos/');
     await page.waitForSelector('.card', { timeout: 10000 });
   });
 

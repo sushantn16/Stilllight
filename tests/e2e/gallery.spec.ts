@@ -2,85 +2,55 @@ import { test, expect } from '@playwright/test';
 
 test.describe('Photo Gallery Loading', () => {
   test('should load the page with correct title', async ({ page }) => {
-    await page.goto('/');
-    await expect(page).toHaveTitle('Stilllight');
+    await page.goto('/photos/');
+    await expect(page).toHaveTitle('Stilllight · Photos by Sushant Nandwani');
   });
 
-  test('should display header and tagline', async ({ page }) => {
-    await page.goto('/');
-
-    const heading = page.locator('h1');
-    await expect(heading).toHaveText('Stilllight');
-
-    const tagline = page.locator('header p');
-    await expect(tagline).toHaveText('Capturing moments, preserving memories');
+  test('should display heading and lede', async ({ page }) => {
+    await page.goto('/photos/');
+    await expect(page.locator('h1')).toHaveText('Stilllight');
+    await expect(page.locator('.intro .lede')).toContainText('The gallery publishes itself');
   });
 
-  test('should show loading spinner initially', async ({ page }) => {
-    await page.goto('/');
-
-    const loader = page.locator('#loader');
-    await expect(loader).toBeVisible();
-
-    const spinner = page.locator('.spinner');
-    await expect(spinner).toBeVisible();
-  });
-
-  test('should load and display photos from manifest', async ({ page }) => {
-    await page.goto('/');
-
-    // Wait for photos to load
-    await page.waitForSelector('.card', { timeout: 10000 });
-
-    // Check that loader is hidden
-    const loader = page.locator('#loader');
-    await expect(loader).toBeHidden();
-
-    // Check that photos are displayed
-    const cards = page.locator('.card');
-    const count = await cards.count();
-    expect(count).toBeGreaterThan(0);
+  test('should render photos into the HTML, before any script runs', async ({ browser }) => {
+    const context = await browser.newContext({ javaScriptEnabled: false });
+    const page = await context.newPage();
+    await page.goto('/photos/');
+    expect(await page.locator('.card').count()).toBeGreaterThan(0);
+    await context.close();
   });
 
   test('should display photo count', async ({ page }) => {
-    await page.goto('/');
-
-    await page.waitForSelector('.card', { timeout: 10000 });
-
-    const photoCount = page.locator('#photo-count');
-    const countText = await photoCount.textContent();
-
-    expect(countText).toMatch(/\d+ photo(s)?/);
+    await page.goto('/photos/');
+    const count = await page.locator('.card').count();
+    await expect(page.locator('#photo-count')).toHaveText(`${count} photo${count === 1 ? '' : 's'}`);
   });
 
-  test('should display images with correct attributes', async ({ page }) => {
-    await page.goto('/');
-
-    await page.waitForSelector('.card img', { timeout: 10000 });
-
-    const firstImage = page.locator('.card img').first();
-    await expect(firstImage).toHaveAttribute('loading', 'lazy');
-    await expect(firstImage).toHaveAttribute('alt');
+  test('should reserve each photo box and offer right-sized files', async ({ page }) => {
+    await page.goto('/photos/');
+    const first = page.locator('.card img').first();
+    await expect(first).toHaveAttribute('loading', 'eager');
+    await expect(first).toHaveAttribute('fetchpriority', 'high');
+    await expect(first).toHaveAttribute('width', /^\d+$/);
+    await expect(first).toHaveAttribute('height', /^\d+$/);
+    await expect(first).toHaveAttribute('srcset', /400w.*600w.*800w/);
+    await expect(page.locator('.card picture source[type="image/avif"]').first()).toHaveAttribute('srcset', /800w/);
+    await expect(page.locator('.card img').nth(1)).toHaveAttribute('loading', 'lazy');
   });
 
-  test('should handle empty state when no photos', async ({ page }) => {
-    // Mock empty manifest BEFORE navigating to the page
-    await page.route('**/*manifest.json*', route => {
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ items: [] })
-      });
-    });
-
-    await page.goto('/');
-
-    // Wait for loader to disappear
-    await page.waitForSelector('#loader', { state: 'hidden', timeout: 10000 });
-
-    // Check that empty state is visible
-    const emptyMessage = page.locator('#empty');
-    await expect(emptyMessage).toHaveClass(/visible/);
-    await expect(emptyMessage).toHaveText('No photos yet.');
+  test('should not shift the layout while loading', async ({ page }) => {
+    await page.goto('/photos/');
+    await page.waitForLoadState('load');
+    const cls = await page.evaluate(
+      () =>
+        new Promise<number>((resolve) => {
+          let total = 0;
+          new PerformanceObserver((list) => {
+            for (const e of list.getEntries() as any[]) if (!e.hadRecentInput) total += e.value;
+          }).observe({ type: 'layout-shift', buffered: true });
+          setTimeout(() => resolve(total), 500);
+        }),
+    );
+    expect(cls).toBe(0);
   });
 });
