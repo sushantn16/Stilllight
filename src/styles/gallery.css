@@ -201,6 +201,8 @@ main {
   overflow: hidden;
   cursor: pointer;
   transition: transform 0.3s var(--ease), box-shadow 0.3s var(--ease);
+  /* Closing a photo links back to its card; land it mid-screen rather than at the very top. */
+  scroll-margin-block: 30vh;
   /* No content-visibility here: without an intrinsic size, off-screen cards collapse to 0px, so the
      browser counts dozens of them as near the viewport and fetches their images. */
   contain: layout style paint;
@@ -282,29 +284,45 @@ main {
 
 /* ---------- lightbox ---------- */
 
-dialog {
-  width: 95vw;
-  max-width: 1400px;
-  max-height: 95vh;
-  border: 0;
-  padding: 0;
-  border-radius: 1rem;
-  background: var(--lb-bg);
-  color: var(--lb-fg);
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
-  margin: auto;
+/* One panel per photo, shown with :target, so the lightbox needs no JavaScript. The URL names the
+   open photo (#photo-12), Back steps through the ones you opened, and closing links to the card. */
+.lightbox {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  place-items: center;
 }
 
-dialog::backdrop {
+.lightbox:target {
+  display: grid;
+}
+
+/* Keep the page behind still while a photo is open. */
+body:has(.lightbox:target) {
+  overflow: hidden;
+}
+
+/* Clicking outside the panel closes it: the backdrop is a link back to the card. */
+.lb-backdrop {
+  position: absolute;
+  inset: 0;
   background: color-mix(in oklch, var(--lb-bg) 88%, transparent);
   backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
 }
 
 .lb {
   position: relative;
   display: grid;
+  width: 95vw;
+  max-width: 1400px;
   max-height: 95vh;
   overflow: hidden;
+  border-radius: 1rem;
+  background: var(--lb-bg);
+  color: var(--lb-fg);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
 }
 
 .lb-content {
@@ -355,6 +373,29 @@ dialog::backdrop {
     border-top: 1px solid var(--lb-rule);
     max-height: 40vh;
   }
+}
+
+/* Side by side, the close button sits over the sidebar's top corner: keep the text clear of it. */
+@media (min-width: 901px) {
+  .lb-sidebar {
+    padding-top: 72px;
+  }
+}
+
+.lb-count {
+  margin-bottom: 10px;
+  font: 400 0.72rem var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--lb-muted);
+}
+
+.lb-full {
+  display: inline-block;
+  margin-top: 4px;
+  font: 400 0.8rem var(--mono);
+  color: var(--lb-fg);
+  text-underline-offset: 3px;
 }
 
 .lb-title {
@@ -409,17 +450,18 @@ dialog::backdrop {
   font-size: 0.82rem;
 }
 
-.dlg-controls {
+.lb-close {
   position: absolute;
   top: 16px;
   right: 16px;
   z-index: 10;
-  display: flex;
-  gap: 8px;
 }
 
 .dlg-btn,
 .nav-btn {
+  display: inline-block;
+  line-height: 1;
+  text-decoration: none;
   border: 0;
   background: rgba(0, 0, 0, 0.6);
   color: #fff;
@@ -453,10 +495,6 @@ dialog::backdrop {
   transform: translateY(-50%) scale(1.06);
 }
 
-.nav-btn:disabled {
-  opacity: 0.3;
-  cursor: not-allowed;
-}
 
 .nav-prev {
   left: 16px;

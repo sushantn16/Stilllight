@@ -139,3 +139,29 @@ export function overlayLines(p: Photo): string[] {
   if (d) lines.push(dateLabel.format(d));
   return lines;
 }
+
+/** The lightbox sidebar: camera, settings and date, rendered at build time. */
+export function metaSections(p: Photo): { heading: string; rows: [string, string][] }[] {
+  const { Make, Model, LensModel, ISO, FNumber, ExposureTime } = p.exif;
+  const d = takenDate(p.exif);
+  const sections: { heading: string; rows: [string, string][] }[] = [
+    {
+      heading: 'Camera',
+      rows: [
+        ['Camera', Make],
+        ['Model', Model],
+        ['Lens', LensModel],
+      ].filter((r): r is [string, string] => Boolean(r[1])),
+    },
+    {
+      heading: 'Settings',
+      rows: [
+        ['ISO', ISO && `ISO ${ISO}`],
+        ['Aperture', FNumber && `f/${FNumber}`],
+        ['Shutter', ExposureTime && formatExposure(ExposureTime)],
+      ].filter((r): r is [string, string] => Boolean(r[1])),
+    },
+    { heading: 'Date', rows: d ? [['Taken', dateLabel.format(d)]] : [] },
+  ];
+  return sections.filter((s) => s.rows.length > 0);
+}

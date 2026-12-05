@@ -10,7 +10,7 @@ test.describe('Accessibility', () => {
   test('should render the gallery as a list of links', async ({ page }) => {
     await expect(page.locator('ul#grid')).toHaveAttribute('aria-label', 'Photos');
     const firstCard = page.locator('ul#grid > li.card').first();
-    await expect(firstCard.locator('a.card-link')).toHaveAttribute('href', /\.webp$/);
+    await expect(firstCard.locator('a.card-link')).toHaveAttribute('href', '#photo-1');
   });
 
   test('should describe every photo with written alt text', async ({ page }) => {
@@ -22,109 +22,43 @@ test.describe('Accessibility', () => {
     }
   });
 
-  test('should have proper dialog attributes', async ({ page }) => {
-    const firstCard = page.locator('.card').first();
-    await firstCard.click();
-
-    const dialog = page.locator('#dlg');
-    await expect(dialog).toHaveAttribute('aria-modal', 'true');
-    await expect(dialog).toHaveAttribute('aria-labelledby', 'dlg-title');
+  test('should label each photo panel by its caption', async ({ page }) => {
+    await page.locator('#card-1 a.card-link').click();
+    const panel = page.locator('#photo-1');
+    await expect(panel).toBeVisible();
+    await expect(panel).toHaveAttribute('role', 'dialog');
+    await expect(panel).toHaveAttribute('aria-labelledby', 'photo-1-title');
+    const title = page.locator('#photo-1-title');
+    expect(await title.evaluate((el) => el.tagName)).toBe('H2');
+    expect((await title.textContent())?.trim()).toBe(await page.locator('#card-1 img').getAttribute('alt'));
   });
 
-  test('should have descriptive aria-labels on buttons', async ({ page }) => {
-    const firstCard = page.locator('.card').first();
-    await firstCard.click();
-
-    const closeButton = page.locator('#close-btn');
-    await expect(closeButton).toHaveAttribute('aria-label', 'Close lightbox');
-
-    const prevButton = page.locator('#prev-btn');
-    await expect(prevButton).toHaveAttribute('aria-label', 'Previous photo');
-
-    const nextButton = page.locator('#next-btn');
-    await expect(nextButton).toHaveAttribute('aria-label', 'Next photo');
+  test('should have descriptive labels on the panel links', async ({ page }) => {
+    await page.locator('#card-2 a.card-link').click();
+    await expect(page.locator('#photo-2 .lb-close')).toHaveAttribute('aria-label', 'Close photo');
+    await expect(page.locator('#photo-2 .nav-prev')).toHaveAttribute('aria-label', 'Previous photo');
+    await expect(page.locator('#photo-2 .nav-next')).toHaveAttribute('aria-label', 'Next photo');
+    await expect(page.locator('#photo-2 .lb-count')).toHaveText(/Photo 2 of \d+/);
   });
 
-  test('should have screen reader announcements in lightbox', async ({ page }) => {
-    const firstCard = page.locator('.card').first();
-    await firstCard.click();
-
-    const srStatus = page.locator('#dlg-status');
-    await expect(srStatus).toHaveAttribute('role', 'status');
-    await expect(srStatus).toHaveAttribute('aria-live', 'polite');
-    await expect(srStatus).toHaveAttribute('aria-atomic', 'true');
-
-    // Check that status has content
-    const statusText = await srStatus.textContent();
-    expect(statusText).toBeTruthy();
-    expect(statusText).toMatch(/Photo \d+ of \d+/);
+  test('should keep the backdrop out of the tab order and the accessibility tree', async ({ page }) => {
+    const backdrop = page.locator('#photo-1 .lb-backdrop');
+    await expect(backdrop).toHaveAttribute('tabindex', '-1');
+    await expect(backdrop).toHaveAttribute('aria-hidden', 'true');
   });
 
-  test('should have proper heading hierarchy', async ({ page }) => {
-    const h1 = page.locator('body > header h1').first();
-    await expect(h1).toHaveText('Stilllight');
-
-    const firstCard = page.locator('.card').first();
-    await firstCard.click();
-
-    const h2 = page.locator('#dlg-title');
-    await expect(h2).toBeVisible();
-
-    // Check it's actually an h2
-    const tagName = await h2.evaluate(el => el.tagName);
-    expect(tagName).toBe('H2');
+  test('should ship no JavaScript', async ({ page }) => {
+    const executable = await page.evaluate(
+      () => [...document.scripts].filter((s) => s.type !== 'application/ld+json').length,
+    );
+    expect(executable).toBe(0);
   });
 
-  test('should have descriptive alt text on images', async ({ page }) => {
-    const images = page.locator('.card img');
-    const firstImage = images.first();
-
-    const altText = await firstImage.getAttribute('alt');
-    expect(altText).toBeTruthy();
-    expect(altText?.length).toBeGreaterThan(0);
-  });
-
-  test('should hide decorative elements from screen readers', async ({ page }) => {
-    const spinner = page.locator('.spinner');
-    if (await spinner.isVisible()) {
-      await expect(spinner).toHaveAttribute('aria-hidden', 'true');
-    }
-  });
-
-  test('should have screen reader only helper text', async ({ page }) => {
-    const firstCard = page.locator('.card').first();
-    await firstCard.click();
-
-    const srOnlyElements = page.locator('.sr-only');
-    const count = await srOnlyElements.count();
-
-    expect(count).toBeGreaterThan(0);
-
-    // Check CSS makes it hidden visually but available to screen readers
-    const styles = await srOnlyElements.first().evaluate(el => {
-      const computed = window.getComputedStyle(el);
-      return {
-        position: computed.position,
-        width: computed.width,
-        height: computed.height,
-      };
-    });
-
-    expect(styles.position).toBe('absolute');
-    expect(styles.width).toBe('1px');
-    expect(styles.height).toBe('1px');
-  });
-
-  test('should maintain focus visible for keyboard users', async ({ page }) => {
-    const firstCard = page.locator('.card').first();
-    await firstCard.click();
-
-    // Wait for dialog to be visible
-    await page.waitForSelector('#dlg[open]');
-
-    // Focus should be on close button (set by code)
-    const activeElementId = await page.evaluate(() => document.activeElement?.id);
-    expect(activeElementId).toBe('close-btn');
+  test('should show a focus ring on cards for keyboard users', async ({ page }) => {
+    const link = page.locator('#card-1 a.card-link');
+    await link.focus();
+    const outline = await link.evaluate((el) => getComputedStyle(el).outlineStyle);
+    expect(outline).toBe('solid');
   });
 
   test('should respect reduced motion preferences', async ({ page, context }) => {

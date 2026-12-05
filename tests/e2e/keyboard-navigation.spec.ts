@@ -1,176 +1,40 @@
 import { test, expect } from '@playwright/test';
 
-test.describe('Keyboard Navigation', () => {
+// Everything is a link, so the keyboard works without any script: Tab to a photo, Enter opens it,
+// Tab to Next or Close and press Enter.
+test.describe('Keyboard navigation', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/photos/');
-    await page.waitForSelector('.card', { timeout: 10000 });
   });
 
-  test('should navigate to next photo with ArrowRight', async ({ page }) => {
-    const cards = page.locator('.card');
-    const cardCount = await cards.count();
+  test('should open a photo with Enter', async ({ page }) => {
+    await page.locator('#card-1 a.card-link').focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/#photo-1$/);
+    await expect(page.locator('#photo-1')).toBeVisible();
+  });
 
-    if (cardCount > 1) {
-      const firstCard = cards.first();
-      await firstCard.click();
-
-      const dialog = page.locator('#dlg');
-      await expect(dialog).toBeVisible();
-
-      // Press ArrowRight
-      await page.keyboard.press('ArrowRight');
-      await page.waitForTimeout(200);
-
-      // Dialog should still be open with next image
-      await expect(dialog).toBeVisible();
+  test('should reach the panel links with Tab after opening', async ({ page }) => {
+    await page.locator('#card-1 a.card-link').focus();
+    await page.keyboard.press('Enter');
+    // A fragment link moves the focus starting point to the panel, so Tab goes into it.
+    const reached: string[] = [];
+    for (let i = 0; i < 4; i++) {
+      await page.keyboard.press('Tab');
+      reached.push(await page.evaluate(() => document.activeElement?.className ?? ''));
     }
+    expect(reached.some((c) => c.includes('nav-next'))).toBe(true);
   });
 
-  test('should navigate to previous photo with ArrowLeft', async ({ page }) => {
-    const cards = page.locator('.card');
-    const cardCount = await cards.count();
-
-    if (cardCount > 1) {
-      // Open second photo
-      const secondCard = cards.nth(1);
-      await secondCard.click();
-
-      const dialog = page.locator('#dlg');
-      await expect(dialog).toBeVisible();
-
-      // Press ArrowLeft
-      await page.keyboard.press('ArrowLeft');
-      await page.waitForTimeout(200);
-
-      // Dialog should still be open with previous image
-      await expect(dialog).toBeVisible();
-    }
-  });
-
-  test('should jump to first photo with Home key', async ({ page }) => {
-    const cards = page.locator('.card');
-    const cardCount = await cards.count();
-
-    if (cardCount > 1) {
-      // Open last photo
-      const lastCard = cards.last();
-      await lastCard.click();
-
-      const dialog = page.locator('#dlg');
-      await expect(dialog).toBeVisible();
-
-      // Press Home
-      await page.keyboard.press('Home');
-      await page.waitForTimeout(200);
-
-      // Should be on first photo (prev button disabled)
-      const prevButton = page.locator('#prev-btn');
-      await expect(prevButton).toBeDisabled();
-    }
-  });
-
-  test('should jump to last photo with End key', async ({ page }) => {
-    const cards = page.locator('.card');
-    const cardCount = await cards.count();
-
-    if (cardCount > 1) {
-      // Open first photo
-      const firstCard = cards.first();
-      await firstCard.click();
-
-      const dialog = page.locator('#dlg');
-      await expect(dialog).toBeVisible();
-
-      // Press End
-      await page.keyboard.press('End');
-      await page.waitForTimeout(200);
-
-      // Should be on last photo (next button disabled)
-      const nextButton = page.locator('#next-btn');
-      await expect(nextButton).toBeDisabled();
-    }
-  });
-
-  test('should trap focus inside dialog with Tab', async ({ page }) => {
-    const firstCard = page.locator('.card').first();
-    await firstCard.click();
-
-    const dialog = page.locator('#dlg');
-    await expect(dialog).toBeVisible();
-
-    // Tab through focusable elements
-    await page.keyboard.press('Tab');
-    await page.keyboard.press('Tab');
-    await page.keyboard.press('Tab');
-
-    // Focus should still be inside dialog
-    const focusedElement = await page.evaluate(() => {
-      const activeEl = document.activeElement;
-      const dialog = document.getElementById('dlg');
-      return dialog?.contains(activeEl);
-    });
-
-    expect(focusedElement).toBe(true);
-  });
-
-  test('should handle rapid keyboard navigation with debouncing', async ({ page }) => {
-    const cards = page.locator('.card');
-    const cardCount = await cards.count();
-
-    if (cardCount > 2) {
-      const firstCard = cards.first();
-      await firstCard.click();
-
-      const dialog = page.locator('#dlg');
-      await expect(dialog).toBeVisible();
-
-      // Rapid arrow key presses
-      for (let i = 0; i < 5; i++) {
-        await page.keyboard.press('ArrowRight');
-      }
-
-      // Wait for debounce to settle
-      await page.waitForTimeout(300);
-
-      // Dialog should still be open and functional
-      await expect(dialog).toBeVisible();
-    }
-  });
-
-  test('should not navigate beyond first photo', async ({ page }) => {
-    const firstCard = page.locator('.card').first();
-    await firstCard.click();
-
-    const dialog = page.locator('#dlg');
-    await expect(dialog).toBeVisible();
-
-    const prevButton = page.locator('#prev-btn');
-    await expect(prevButton).toBeDisabled();
-
-    // Try to navigate left
-    await page.keyboard.press('ArrowLeft');
-    await page.waitForTimeout(200);
-
-    // Should still be on first photo
-    await expect(prevButton).toBeDisabled();
-  });
-
-  test('should not navigate beyond last photo', async ({ page }) => {
-    const cards = page.locator('.card');
-    const lastCard = cards.last();
-    await lastCard.click();
-
-    const dialog = page.locator('#dlg');
-    await expect(dialog).toBeVisible();
-
-    const nextButton = page.locator('#next-btn');
-    await expect(nextButton).toBeDisabled();
-
-    // Try to navigate right
-    await page.keyboard.press('ArrowRight');
-    await page.waitForTimeout(200);
-
-    // Should still be on last photo
-    await expect(nextButton).toBeDisabled();
+  test('should go to the next photo and close with Enter', async ({ page }) => {
+    await page.locator('#card-2 a.card-link').focus();
+    await page.keyboard.press('Enter');
+    await page.locator('#photo-2 .nav-next').focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/#photo-3$/);
+    await page.locator('#photo-3 .lb-close').focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/#card-3$/);
+    await expect(page.locator('#photo-3')).toBeHidden();
   });
 });

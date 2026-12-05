@@ -97,6 +97,9 @@ npm run deploy
 - 📦 **Right-sized files**: AVIF with a WebP fallback at 400/600/800px for the grid (capped at 2× density),
   plus a 1600px WebP for the lightbox, all served from iamsushant.dev with a one-year immutable cache
 - 📐 **No layout shift**: every `<img>` carries its width and height, so the page doesn't move as photos load
+- 🚫 **No JavaScript**: the lightbox is one panel per photo, shown with CSS `:target`. Every photo has its own link
+  (`/photos/#photo-12`), Back steps through the photos you opened, and the CSP sets `script-src 'none'`.
+  Close with ✕, by clicking outside, or with Back (there's no Esc without a script). No analytics beacon either.
 - ✍️ **Alt text**: written per photo in `src/data/photos.json`; a new photo without an entry gets
   "Photograph by Sushant Nandwani, taken <date>" until one is added
 
