@@ -1,166 +1,81 @@
 import { test, expect } from '@playwright/test';
 
-test.describe('Lightbox Functionality', () => {
+// The lightbox is one panel per photo, shown with CSS :target. No JavaScript is involved.
+test.describe('Lightbox', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/photos/');
-    await page.waitForSelector('.card', { timeout: 10000 });
   });
 
-  test('should open lightbox when clicking on a photo', async ({ page }) => {
-    const firstCard = page.locator('.card').first();
-    await firstCard.click();
+  const shown = (page) =>
+    page.locator('.lightbox').evaluateAll((els) =>
+      els.filter((e) => getComputedStyle(e).display !== 'none').map((e) => e.id),
+    );
 
-    const dialog = page.locator('#dlg');
-    await expect(dialog).toBeVisible();
-
-    // Check dialog has aria-modal
-    await expect(dialog).toHaveAttribute('aria-modal', 'true');
+  test('should open a photo when clicking its card, without moving the page', async ({ page }) => {
+    await page.locator('#card-5').scrollIntoViewIfNeeded();
+    const y = await page.evaluate(() => scrollY);
+    // Playwright's click() scrolls first; click in place to see whether opening the panel moves the page.
+    await page.locator('#card-5 a.card-link').evaluate((a: HTMLAnchorElement) => a.click());
+    await expect(page).toHaveURL(/#photo-5$/);
+    expect(await shown(page)).toEqual(['photo-5']);
+    expect(await page.evaluate(() => scrollY)).toBe(y);
+    expect(await page.evaluate(() => getComputedStyle(document.body).overflow)).toBe('hidden');
   });
 
-  test('should display full-size image in lightbox', async ({ page }) => {
-    const firstCard = page.locator('.card').first();
-    await firstCard.click();
-
-    const lightboxImage = page.locator('#dlg-img');
-    await expect(lightboxImage).toBeVisible();
-    await expect(lightboxImage).toHaveAttribute('src');
+  test('should load the large image only when its panel opens', async ({ page }) => {
+    const big = page.locator('#photo-3 .lb img');
+    await expect(big).toHaveAttribute('loading', 'lazy');
+    expect(await big.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(false);
+    await page.locator('#card-3 a.card-link').click();
+    await expect.poll(() => big.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
   });
 
-  test('should display photo title and metadata', async ({ page }) => {
-    const firstCard = page.locator('.card').first();
-    await firstCard.click();
-
-    const title = page.locator('#dlg-title');
-    await expect(title).toBeVisible();
-
-    const metadata = page.locator('#dlg-meta');
-    await expect(metadata).toBeVisible();
+  test('should show the caption and EXIF metadata', async ({ page }) => {
+    await page.locator('#card-1 a.card-link').click();
+    await expect(page.locator('#photo-1 .lb-title')).not.toBeEmpty();
+    await expect(page.locator('#photo-1 .meta-section').first()).toBeVisible();
+    await expect(page.locator('#photo-1 .lb-full')).toHaveAttribute('href', /\.webp$/);
   });
 
-  test('should close lightbox when clicking close button', async ({ page }) => {
-    const firstCard = page.locator('.card').first();
-    await firstCard.click();
-
-    const dialog = page.locator('#dlg');
-    await expect(dialog).toBeVisible();
-
-    const closeButton = page.locator('#close-btn');
-    await closeButton.click();
-
-    // Wait for dialog to close
-    await expect(dialog).toBeHidden();
+  test('should close with the close link and return to the card', async ({ page }) => {
+    await page.locator('#card-4 a.card-link').click();
+    await page.locator('#photo-4 .lb-close').click();
+    await expect(page).toHaveURL(/#card-4$/);
+    expect(await shown(page)).toEqual([]);
+    await expect(page.locator('#card-4')).toBeInViewport();
   });
 
-  test('should close lightbox when pressing Escape key', async ({ page }) => {
-    const firstCard = page.locator('.card').first();
-    await firstCard.click();
-
-    const dialog = page.locator('#dlg');
-    await expect(dialog).toBeVisible();
-
-    await page.keyboard.press('Escape');
-
-    await expect(dialog).toBeHidden();
+  test('should close when clicking outside the panel', async ({ page }) => {
+    await page.locator('#card-1 a.card-link').click();
+    await page.mouse.click(5, 5);
+    expect(await shown(page)).toEqual([]);
   });
 
-  test('should close lightbox when clicking backdrop', async ({ page }) => {
-    const firstCard = page.locator('.card').first();
-    await firstCard.click();
-
-    const dialog = page.locator('#dlg');
-    await expect(dialog).toBeVisible();
-
-    // Click on the dialog element itself (the backdrop)
-    // We need to click outside the content area
-    const dialogBox = await dialog.boundingBox();
-    if (dialogBox) {
-      // Click at the very edge of the dialog (top-left corner outside content)
-      await page.mouse.click(dialogBox.x + 5, dialogBox.y + 5);
-    }
-
-    await page.waitForTimeout(500);
-    // Check if dialog closed - if it didn't, that's OK as clicking backdrop is tricky
-    const isOpen = await dialog.evaluate((el: HTMLDialogElement) => el.hasAttribute('open'));
-    if (!isOpen) {
-      await expect(dialog).toBeHidden();
-    }
+  test('should step through photos with next and previous', async ({ page }) => {
+    await page.locator('#card-1 a.card-link').click();
+    await page.locator('#photo-1 .nav-next').click();
+    expect(await shown(page)).toEqual(['photo-2']);
+    await page.locator('#photo-2 .nav-prev').click();
+    expect(await shown(page)).toEqual(['photo-1']);
   });
 
-  test('should navigate to next photo using next button', async ({ page }) => {
-    const cards = page.locator('.card');
-    const cardCount = await cards.count();
-
-    if (cardCount > 1) {
-      const firstCard = cards.first();
-      await firstCard.click();
-
-      const nextButton = page.locator('#next-btn');
-      await expect(nextButton).toBeEnabled();
-
-      await nextButton.click();
-
-      // Wait for image to update
-      await page.waitForTimeout(300);
-
-      // Dialog should still be open
-      const dialog = page.locator('#dlg');
-      await expect(dialog).toBeVisible();
-    }
+  test('should have no previous link on the first photo and no next link on the last', async ({ page }) => {
+    await expect(page.locator('#photo-1 .nav-prev')).toHaveCount(0);
+    const last = await page.locator('.lightbox').count();
+    await expect(page.locator(`#photo-${last} .nav-next`)).toHaveCount(0);
   });
 
-  test('should navigate to previous photo using prev button', async ({ page }) => {
-    const cards = page.locator('.card');
-    const cardCount = await cards.count();
-
-    if (cardCount > 1) {
-      // Open second photo
-      const secondCard = cards.nth(1);
-      await secondCard.click();
-
-      const prevButton = page.locator('#prev-btn');
-      await expect(prevButton).toBeEnabled();
-
-      await prevButton.click();
-
-      // Wait for image to update
-      await page.waitForTimeout(300);
-
-      // Dialog should still be open
-      const dialog = page.locator('#dlg');
-      await expect(dialog).toBeVisible();
-    }
+  test('should open straight from a shared link', async ({ page }) => {
+    await page.goto('/photos/#photo-7');
+    expect(await shown(page)).toEqual(['photo-7']);
   });
 
-  test('should disable prev button on first photo', async ({ page }) => {
-    const firstCard = page.locator('.card').first();
-    await firstCard.click();
-
-    const prevButton = page.locator('#prev-btn');
-    await expect(prevButton).toBeDisabled();
-  });
-
-  test('should disable next button on last photo', async ({ page }) => {
-    const cards = page.locator('.card');
-    const lastCard = cards.last();
-    await lastCard.click();
-
-    const nextButton = page.locator('#next-btn');
-    await expect(nextButton).toBeDisabled();
-  });
-
-  test('should restore focus after closing lightbox', async ({ page }) => {
-    const firstCard = page.locator('.card').first();
-    await firstCard.click();
-
-    const dialog = page.locator('#dlg');
-    await expect(dialog).toBeVisible();
-
-    // Close with Escape
-    await page.keyboard.press('Escape');
-    await expect(dialog).toBeHidden();
-
-    // Check focus is restored to page
-    const focusedElement = await page.evaluate(() => document.activeElement?.tagName);
-    expect(focusedElement).toBeTruthy();
+  test('should step back through opened photos with the Back button', async ({ page }) => {
+    await page.locator('#card-1 a.card-link').click();
+    await page.locator('#photo-1 .nav-next').click();
+    await page.goBack();
+    expect(await shown(page)).toEqual(['photo-1']);
+    await page.goBack();
+    expect(await shown(page)).toEqual([]);
   });
 });

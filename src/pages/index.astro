@@ -1,7 +1,7 @@
 ---
 import { Font, getImage } from 'astro:assets';
 import '../styles/gallery.css';
-import { GRID_SIZES, loadPhotos, overlayLines, type Photo } from '../lib/photos';
+import { GRID_SIZES, loadPhotos, metaSections, overlayLines, type Photo } from '../lib/photos';
 
 // The Cloudflare build lives at iamsushant.dev/photos/. The GitHub Pages build only redirects there,
 // so it skips the photos (and the image processing) entirely.
@@ -53,10 +53,6 @@ const jsonLd = JSON.stringify({
   ],
 }).replace(/</g, '\\u003c');
 
-// What the lightbox needs, as a data block: it isn't executed, so the CSP doesn't apply to it.
-const lightboxData = JSON.stringify(
-  photos.map((p) => ({ src: p.large.src, width: p.large.width, height: p.large.height, alt: p.alt, exif: p.exif })),
-).replace(/</g, '\\u003c');
 ---
 
 <html lang="en">
@@ -97,7 +93,6 @@ const lightboxData = JSON.stringify(
     <meta name="twitter:card" content="summary_large_image" />
     {photos.length > 0 && <script is:inline type="application/ld+json" set:html={jsonLd} />}
 
-<!-- Cloudflare Web Analytics --><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "cbc08d848343432091433a18b2ea4a8a"}'></script><!-- End Cloudflare Web Analytics -->
   </head>
   <body>
     <!-- Shared with iamsushant.dev: same markup, same view-transition names, so it stays put between the two.
@@ -127,10 +122,9 @@ const lightboxData = JSON.stringify(
         photos.length > 0 ? (
           <ul class="grid" id="grid" aria-label="Photos">
             {photos.map((p, i) => (
-              <li class="card">
-                {/* A real link to the large photo: it works without JavaScript, and search engines can follow it.
-                    With JavaScript, a plain click opens the lightbox instead. */}
-                <a class="card-link" href={p.large.src} data-index={i}>
+              <li class="card" id={`card-${i + 1}`}>
+                {/* Opens this photo's panel below. No JavaScript: the panel is shown with :target. */}
+                <a class="card-link" href={`#photo-${i + 1}`}>
                   <picture>
                     <source type="image/avif" srcset={p.grid.avifSrcset} sizes={GRID_SIZES} />
                     <img
@@ -160,227 +154,67 @@ const lightboxData = JSON.stringify(
       }
     </main>
 
-    <dialog id="dlg" aria-modal="true" aria-labelledby="dlg-title">
-      <div class="dlg-controls">
-        <button class="dlg-btn" id="close-btn" aria-label="Close lightbox">✕</button>
-      </div>
-      <div class="lb">
-        <div class="lb-content">
-          <div class="lb-image-container">
-            <button class="nav-btn nav-prev" id="prev-btn" aria-label="Previous photo">‹</button>
-            <img id="dlg-img" alt="" />
-            <button class="nav-btn nav-next" id="next-btn" aria-label="Next photo">›</button>
-          </div>
-          <div class="lb-sidebar">
-            <h2 class="lb-title" id="dlg-title"></h2>
-            <div id="dlg-meta"></div>
-          </div>
-        </div>
-      </div>
-      <div class="sr-only" id="dlg-status" role="status" aria-live="polite" aria-atomic="true"></div>
-    </dialog>
+    {/* One panel per photo, shown when the URL ends in #photo-N. So every photo has its own link, Back
+         steps through the photos you opened, and closing returns to the photo's card. */}
+    {
+      photos.map((p, i) => {
+        const n = i + 1;
+        const card = `#card-${n}`;
+        return (
+          <section class="lightbox" id={`photo-${n}`} role="dialog" aria-labelledby={`photo-${n}-title`}>
+            <a class="lb-backdrop" href={card} tabindex="-1" aria-hidden="true" />
+            <div class="lb">
+              <div class="lb-content">
+                <div class="lb-image-container">
+                  {i > 0 && (
+                    <a class="nav-btn nav-prev" href={`#photo-${n - 1}`} aria-label="Previous photo">
+                      ‹
+                    </a>
+                  )}
+                  <img
+                    src={p.large.src}
+                    width={p.large.width}
+                    height={p.large.height}
+                    alt={p.alt}
+                    loading="lazy"
+                    decoding="async"
+                  />
+                  {n < photos.length && (
+                    <a class="nav-btn nav-next" href={`#photo-${n + 1}`} aria-label="Next photo">
+                      ›
+                    </a>
+                  )}
+                </div>
+                <div class="lb-sidebar">
+                  <p class="lb-count">{`Photo ${n} of ${photos.length}`}</p>
+                  <h2 class="lb-title" id={`photo-${n}-title`}>{p.alt}</h2>
+                  {metaSections(p).map((section) => (
+                    <div class="meta-section">
+                      <h3>{section.heading}</h3>
+                      {section.rows.map(([label, value]) => (
+                        <div class="meta-row">
+                          <span class="meta-label">{label}</span>
+                          <span class="meta-value">{value}</span>
+                        </div>
+                      ))}
+                    </div>
+                  ))}
+                  <a class="lb-full" href={p.large.src}>Open full size</a>
+                </div>
+              </div>
+              <a class="dlg-btn lb-close" href={card} aria-label="Close photo">
+                ✕
+              </a>
+            </div>
+          </section>
+        );
+      })
+    }
 
     <footer>
       <span>© {new Date().getFullYear()} Sushant Nandwani</span>
       <span>Published by Stilllight, a gallery that updates itself · <a href={home}>iamsushant.dev</a></span>
     </footer>
 
-    <script is:inline id="photo-data" type="application/json" set:html={lightboxData} />
-    <script is:inline>
-      // The grid is already in the HTML; this script only runs the lightbox.
-      const FOCUS_DELAY_MS = 0; // Delay before focusing close button
-      const NAVIGATION_DEBOUNCE_MS = 100; // Debounce for keyboard navigation
-
-      const grid = document.getElementById('grid');
-      const dlg = document.getElementById('dlg');
-      const dlgImg = document.getElementById('dlg-img');
-      const dlgTitle = document.getElementById('dlg-title');
-      const dlgMeta = document.getElementById('dlg-meta');
-      const dlgStatus = document.getElementById('dlg-status');
-      const closeBtn = document.getElementById('close-btn');
-      const prevBtn = document.getElementById('prev-btn');
-      const nextBtn = document.getElementById('next-btn');
-
-      const allItems = JSON.parse(document.getElementById('photo-data').textContent || '[]');
-      let currentIndex = -1;
-      let lastFocusedElement = null;
-      const preloadedImages = new Map();
-      let navigationDebounceTimer = null;
-
-      // Preload adjacent images for faster navigation
-      function preloadImage(url) {
-        if (!url || preloadedImages.has(url)) return;
-        const img = new Image();
-        img.src = url;
-        preloadedImages.set(url, img);
-      }
-
-      function preloadAdjacentImages(index) {
-        if (index > 0) preloadImage(allItems[index - 1]?.src);
-        if (index < allItems.length - 1) preloadImage(allItems[index + 1]?.src);
-      }
-
-      // Parse EXIF date format (YYYY:MM:DD HH:MM:SS) or an ISO string, and show it as written.
-      function formatDate(value) {
-        const m = String(value).match(/^(\d{4}):(\d{2}):(\d{2})/);
-        const date = m ? new Date(Date.UTC(m[1], m[2] - 1, m[3])) : new Date(value);
-        if (isNaN(date.getTime())) return String(value).trim();
-        return date.toLocaleDateString('en-GB', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
-      }
-
-      function formatExposure(value) {
-        const numeric = Number(value);
-        if (!Number.isNaN(numeric) && numeric > 0) {
-          if (numeric >= 1) return `${numeric}s`;
-          const denominator = Math.round(1 / numeric);
-          if (denominator) return `1/${denominator}s`;
-        }
-        return `${value}s`;
-      }
-
-      function escapeHtml(value) {
-        if (value == null) return '';
-        return String(value)
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;')
-          .replace(/"/g, '&quot;')
-          .replace(/'/g, '&#39;');
-      }
-
-      const row = (label, value) =>
-        `<div class="meta-row"><span class="meta-label">${label}</span><span class="meta-value">${escapeHtml(value)}</span></div>`;
-      const section = (heading, rows) =>
-        rows.length ? `<div class="meta-section"><h3>${heading}</h3>${rows.join('')}</div>` : '';
-
-      function renderMetadata(exif) {
-        if (!exif) return '';
-        const camera = [];
-        if (exif.Make) camera.push(row('Camera', exif.Make));
-        if (exif.Model) camera.push(row('Model', exif.Model));
-        if (exif.LensModel) camera.push(row('Lens', exif.LensModel));
-        const settings = [];
-        if (exif.ISO) settings.push(row('ISO', `ISO ${exif.ISO}`));
-        if (exif.FNumber) settings.push(row('Aperture', `f/${exif.FNumber}`));
-        if (exif.ExposureTime) settings.push(row('Shutter', formatExposure(exif.ExposureTime)));
-        const date = exif.CreateDate ? [row('Taken', formatDate(exif.CreateDate))] : [];
-        return section('Camera', camera) + section('Settings', settings) + section('Date', date);
-      }
-
-      function getFocusableElements() {
-        return dlg.querySelectorAll(
-          'button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-        );
-      }
-
-      // Trap focus inside dialog
-      function trapFocus(e) {
-        if (!dlg.open || e.key !== 'Tab') return;
-        const focusable = getFocusableElements();
-        if (focusable.length === 0) return;
-        const first = focusable[0];
-        const last = focusable[focusable.length - 1];
-        if (e.shiftKey && document.activeElement === first) {
-          e.preventDefault();
-          last.focus();
-        } else if (!e.shiftKey && document.activeElement === last) {
-          e.preventDefault();
-          first.focus();
-        }
-      }
-
-      function openLightbox(index) {
-        if (index < 0 || index >= allItems.length) return;
-        currentIndex = index;
-        const item = allItems[currentIndex];
-
-        dlgImg.width = item.width;
-        dlgImg.height = item.height;
-        dlgImg.src = item.src;
-        dlgImg.alt = item.alt;
-        dlgTitle.textContent = item.alt;
-        dlgMeta.innerHTML = renderMetadata(item.exif);
-
-        prevBtn.disabled = currentIndex === 0;
-        nextBtn.disabled = currentIndex === allItems.length - 1;
-        dlgStatus.textContent = `Photo ${currentIndex + 1} of ${allItems.length}. ${item.alt}`;
-
-        if (!dlg.open) {
-          lastFocusedElement = document.activeElement;
-          dlg.showModal();
-          setTimeout(() => closeBtn.focus(), FOCUS_DELAY_MS);
-        }
-        preloadAdjacentImages(index);
-      }
-
-      function closeLightbox() {
-        dlg.close();
-        if (lastFocusedElement) {
-          lastFocusedElement.focus();
-          lastFocusedElement = null;
-        }
-      }
-
-      function navigateLightbox(direction) {
-        const newIndex = currentIndex + direction;
-        if (newIndex >= 0 && newIndex < allItems.length) openLightbox(newIndex);
-      }
-
-      function debounced(fn) {
-        if (navigationDebounceTimer) return;
-        fn();
-        navigationDebounceTimer = setTimeout(() => {
-          navigationDebounceTimer = null;
-        }, NAVIGATION_DEBOUNCE_MS);
-      }
-
-      // Plain clicks open the lightbox; modified clicks (new tab and so on) keep the link's normal behaviour.
-      grid?.addEventListener('click', (e) => {
-        const link = e.target.closest('a.card-link');
-        if (!link || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-        const index = parseInt(link.dataset.index, 10);
-        if (isNaN(index)) return;
-        e.preventDefault();
-        openLightbox(index);
-      });
-
-      grid?.querySelectorAll('img').forEach((img) => {
-        img.addEventListener('error', () => img.classList.add('error'), { once: true });
-      });
-
-      closeBtn.addEventListener('click', closeLightbox);
-      prevBtn.addEventListener('click', () => navigateLightbox(-1));
-      nextBtn.addEventListener('click', () => navigateLightbox(1));
-
-      document.addEventListener('keydown', (e) => {
-        if (!dlg.open) return;
-        if (e.key === 'Escape') {
-          e.preventDefault();
-          closeLightbox();
-        }
-        if (e.key === 'ArrowLeft') {
-          e.preventDefault();
-          debounced(() => navigateLightbox(-1));
-        }
-        if (e.key === 'ArrowRight') {
-          e.preventDefault();
-          debounced(() => navigateLightbox(1));
-        }
-        if (e.key === 'Home') {
-          e.preventDefault();
-          debounced(() => openLightbox(0));
-        }
-        if (e.key === 'End') {
-          e.preventDefault();
-          debounced(() => openLightbox(allItems.length - 1));
-        }
-        trapFocus(e);
-      });
-
-      // Click backdrop to close
-      dlg.addEventListener('click', (e) => {
-        if (e.target === dlg) closeLightbox();
-      });
-    </script>
   </body>
 </html>

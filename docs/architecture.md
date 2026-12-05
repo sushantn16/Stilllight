@@ -3,7 +3,8 @@
 > **Update (December 2026):** the page no longer fetches `manifest.json` in the browser. `astro build` reads it
 > from R2, generates AVIF/WebP sizes with Astro's image pipeline and renders the grid into the HTML
 > (`src/lib/photos.ts`, `src/pages/index.astro`). The watcher redeploys after an upload. Sections below that
-> describe a client-side fetch are out of date.
+> describe a client-side fetch are out of date. The page ships no JavaScript at all: the lightbox is CSS
+> `:target` panels, and the Cloudflare Web Analytics beacon was removed.
 
 ![Architecture](https://img.shields.io/badge/architecture-microservices-blue.svg)
 ![Security](https://img.shields.io/badge/security-privacy--first-green.svg)
