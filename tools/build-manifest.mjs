@@ -16,6 +16,14 @@ await mkdir(OUT_THUMB, { recursive: true });
 await mkdir(OUT_FULL, { recursive: true });
 
 const files = await globby([`${SRC}/**/*.{jpg,jpeg,png,webp}`]);
+
+// Cloudflare's build (npm run build → prebuild) has no originals. Don't write an empty manifest then:
+// the page reads the real one from R2 at build time.
+if (files.length === 0) {
+  console.log(`No images in ${SRC}; leaving the manifest alone.`);
+  process.exit(0);
+}
+
 const items = [];
 
 for (const f of files) {
@@ -39,7 +47,7 @@ for (const f of files) {
   } catch {}
 
   // Full (kept around 1600px)
-  await img.clone().resize({ width: 1600, withoutEnlargement: true })
+  const full = await img.clone().resize({ width: 1600, withoutEnlargement: true })
     .jpeg({ quality: 90, mozjpeg: true })
     .toFile(`${OUT_FULL}/${base}.jpg`);
 
@@ -53,6 +61,9 @@ for (const f of files) {
     title: base.replace(/[-_]+/g, " "),
     thumb: `${R2_PUBLIC_URL}/thumb/${base}.jpg`,
     full:  `${R2_PUBLIC_URL}/full/${base}.jpg`,
+    // The site build uses these to size each photo's box without probing the file.
+    width: full.width,
+    height: full.height,
     exif
   });
 }

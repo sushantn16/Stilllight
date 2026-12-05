@@ -11,8 +11,8 @@
 - 🚀 **Instant Publishing**: Drop a photo → it appears live on your site
 - 💸 **Cost Effective**: Powered by Cloudflare R2 with free egress and cheap storage
 - 🔒 **Privacy First**: Automatically strips GPS data while preserving useful metadata
-- ⚡ **High Performance**: Smart thumbnail generation and CDN caching
-- 🛠️ **Zero Maintenance**: No manual deploys or rebuilds required
+- ⚡ **High Performance**: The grid is in the HTML, with AVIF/WebP sized to each screen and no layout shift
+- 🛠️ **Low Maintenance**: The watcher uploads and redeploys the site on its own
 
 ## 🏗️ Architecture Overview
 
@@ -24,7 +24,7 @@ graph TD
     C --> E[☁️ Cloudflare R2]
     D --> E
     E --> F[📄 manifest.json]
-    F --> G[🌐 Astro Site]
+    F --> G[🌐 Astro build: resize, render grid]
     G --> H[🖼️ Live Gallery]
     
     style A fill:#e1f5fe
@@ -51,7 +51,8 @@ graph TD
 4. 📊 Extract EXIF metadata (GPS stripped)
 5. ⬆️ Upload to Cloudflare R2
 6. 📝 Update manifest.json
-7. 🌍 Photo appears live on website
+7. 🏗️ Rebuild and deploy the site (npm run deploy, from main)
+8. 🌍 Photo appears live on website
 ```
 
 ## 🚀 Quick Start
@@ -91,10 +92,19 @@ npm run deploy
 - ✅ **Local Originals**: Source files never leave your machine
 
 ### Performance Optimizations
-- 📦 **Smart Thumbnails**: 480px previews for fast loading
-- 🖼️ **Optimized Full Size**: 1600px maximum for detail viewing
-- 🌐 **CDN Delivery**: Global edge caching via Cloudflare
-- 🔄 **No Rebuilds**: Dynamic manifest updates without site redeployment
+- 🏗️ **Rendered at build time**: `src/lib/photos.ts` reads the R2 manifest during `astro build` and renders every
+  card into the HTML, so the first photo is found without waiting for JavaScript
+- 📦 **Right-sized files**: AVIF with a WebP fallback at 400/600/800px for the grid (capped at 2× density),
+  plus a 1600px WebP for the lightbox, all served from iamsushant.dev with a one-year immutable cache
+- 📐 **No layout shift**: every `<img>` carries its width and height, so the page doesn't move as photos load
+- ✍️ **Alt text**: written per photo in `src/data/photos.json`; a new photo without an entry gets
+  "Photograph by Sushant Nandwani, taken <date>" until one is added
+
+### Publishing a new photo
+The gallery is built from the manifest, so a new photo is live after a deploy. `npm run watch:images` does
+it for you: it resizes and uploads, then runs `npm run deploy` (which only runs from a clean `main`).
+Run `npx wrangler login` once on the machine with the originals. Set `STILLLIGHT_DEPLOY=0` to only upload.
+A push to `main` also rebuilds through Workers Builds.
 
 ## 📊 Cost Breakdown
 
