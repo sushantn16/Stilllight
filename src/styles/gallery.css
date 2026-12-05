@@ -144,36 +144,7 @@ body {
   text-wrap: pretty;
 }
 
-/* ---------- loading and empty states ---------- */
-
-.loader {
-  max-width: 70rem;
-  margin: 60px auto;
-  padding: 0 var(--gutter);
-  text-align: center;
-  color: var(--ink-3);
-}
-
-.loader p {
-  margin-top: 16px;
-  font: 0.8rem var(--mono);
-}
-
-.spinner {
-  display: inline-block;
-  width: 32px;
-  height: 32px;
-  border: 2px solid var(--rule);
-  border-top-color: var(--accent);
-  border-radius: 50%;
-  animation: spin 1s linear infinite;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
+/* ---------- empty state ---------- */
 
 .empty {
   max-width: 70rem;
@@ -200,6 +171,7 @@ main {
   padding: 0 var(--gutter);
   column-count: 4;
   column-gap: var(--gap);
+  list-style: none;
 }
 
 @media (max-width: 1200px) {
@@ -229,13 +201,29 @@ main {
   overflow: hidden;
   cursor: pointer;
   transition: transform 0.3s var(--ease), box-shadow 0.3s var(--ease);
+  /* No content-visibility here: without an intrinsic size, off-screen cards collapse to 0px, so the
+     browser counts dozens of them as near the viewport and fetches their images. */
   contain: layout style paint;
-  content-visibility: auto;
+}
+
+.card-link {
+  display: block;
+  color: inherit;
+  outline-offset: 3px;
+  border-radius: inherit;
+}
+
+.card-link:focus-visible {
+  outline: 2px solid var(--accent);
 }
 
 .card:hover {
   transform: translateY(-3px);
   box-shadow: 0 14px 40px color-mix(in oklch, var(--ink) 18%, transparent);
+}
+
+.card picture {
+  display: block;
 }
 
 .card img {
@@ -244,14 +232,6 @@ main {
   display: block;
   background: var(--card-bg);
   transition: filter 0.3s ease, transform 0.4s var(--ease), opacity 0.3s ease;
-}
-
-.card img:not(.loaded) {
-  opacity: 0;
-}
-
-.card img.loaded {
-  opacity: 1;
 }
 
 .card img.error {
@@ -285,13 +265,15 @@ main {
   transition: opacity 0.25s ease, transform 0.25s ease, visibility 0s linear 0.25s;
 }
 
-.card-overlay p {
+.card-overlay span {
+  display: block;
   margin: 0;
   font: 0.72rem/1.5 var(--mono);
   letter-spacing: 0.01em;
 }
 
-.card:hover .card-overlay {
+.card:hover .card-overlay,
+.card-link:focus-visible .card-overlay {
   opacity: 1 !important;
   visibility: visible !important;
   transform: translateY(0);
@@ -376,7 +358,7 @@ dialog::backdrop {
 }
 
 .lb-title {
-  font: 400 1.6rem/1.1 var(--serif);
+  font: 400 1.35rem/1.2 var(--serif);
   margin-bottom: 20px;
   word-break: break-word;
 }

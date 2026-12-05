@@ -1,14 +1,62 @@
 ---
-import { Font } from 'astro:assets';
+import { Font, getImage } from 'astro:assets';
 import '../styles/gallery.css';
+import { GRID_SIZES, loadPhotos, overlayLines, type Photo } from '../lib/photos';
 
-// The Cloudflare build lives at iamsushant.dev/photos/. The GitHub Pages build only redirects there.
+// The Cloudflare build lives at iamsushant.dev/photos/. The GitHub Pages build only redirects there,
+// so it skips the photos (and the image processing) entirely.
 const onGitHubPages = !import.meta.env.BASE_URL.startsWith('/photos');
-const home = 'https://iamsushant.dev/';
-const canonical = 'https://iamsushant.dev/photos/';
+const site = 'https://iamsushant.dev';
+const home = `${site}/`;
+const canonical = `${site}/photos/`;
+const personId = `${site}/#person`;
 const title = 'Stilllight · Photos by Sushant Nandwani';
-const description = 'Architecture and street photography by Sushant Nandwani, mostly shot on a pocket-sized Sony RX100 VII.';
-const ogImage = 'https://pub-a92fe7c6ece0458c914ad88d5101a063.r2.dev/full/1df73db8-816c-4faa-a63a-ce6e151120bc_1_105_c.jpg';
+const description =
+  'Architecture and street photography by Sushant Nandwani, mostly shot on a pocket-sized Sony RX100 VII.';
+
+const photos: Photo[] = onGitHubPages ? [] : await loadPhotos();
+const abs = (path: string) => new URL(path, site).href;
+
+// The share image: a fixed favourite if it's still in the manifest, otherwise the first photo.
+// Served from this domain at the 1200px width link previews use.
+const OG_PHOTO_ID = '1df73db8-816c-4faa-a63a-ce6e151120bc_1_105_c';
+const ogPhoto = photos.find((p) => p.id === OG_PHOTO_ID) ?? photos[0];
+const og = ogPhoto
+  ? await getImage({ src: ogPhoto.source, inferSize: true, width: 1200, format: 'jpg', quality: 82 })
+  : undefined;
+
+// The Person is defined once (the portfolio uses the same @id) and every photo points at it.
+const jsonLd = JSON.stringify({
+  '@context': 'https://schema.org',
+  '@graph': [
+    { '@type': 'Person', '@id': personId, name: 'Sushant Nandwani', url: home },
+    {
+      '@type': 'ImageGallery',
+      '@id': `${canonical}#gallery`,
+      url: canonical,
+      name: 'Stilllight',
+      description,
+      inLanguage: 'en',
+      author: { '@id': personId },
+      associatedMedia: photos.map((p) => ({
+        '@type': 'ImageObject',
+        contentUrl: abs(p.large.src),
+        width: p.large.width,
+        height: p.large.height,
+        caption: p.alt,
+        ...(p.taken && { dateCreated: p.taken }),
+        creator: { '@id': personId },
+        creditText: 'Sushant Nandwani',
+        copyrightNotice: '© Sushant Nandwani',
+      })),
+    },
+  ],
+}).replace(/</g, '\\u003c');
+
+// What the lightbox needs, as a data block: it isn't executed, so the CSP doesn't apply to it.
+const lightboxData = JSON.stringify(
+  photos.map((p) => ({ src: p.large.src, width: p.large.width, height: p.large.height, alt: p.alt, exif: p.exif })),
+).replace(/</g, '\\u003c');
 ---
 
 <html lang="en">
@@ -18,6 +66,8 @@ const ogImage = 'https://pub-a92fe7c6ece0458c914ad88d5101a063.r2.dev/full/1df73d
     {onGitHubPages && <meta http-equiv="refresh" content={`0; url=${canonical}`} />}
     <title>{title}</title>
     <meta name="description" content={description} />
+    <meta name="author" content="Sushant Nandwani" />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7f5f0" />
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#151412" />
@@ -26,18 +76,26 @@ const ogImage = 'https://pub-a92fe7c6ece0458c914ad88d5101a063.r2.dev/full/1df73d
     <link rel="canonical" href={canonical} />
     <Font cssVariable="--font-instrument" preload />
     <Font cssVariable="--font-geist" preload />
-    <Font cssVariable="--font-geist-mono" />
+    <!-- The top bar and the eyebrow use the mono face above the fold, so it is preloaded too. -->
+    <Font cssVariable="--font-geist-mono" preload />
 
     <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Sushant Nandwani" />
     <meta property="og:url" content={canonical} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
-    <meta property="og:image" content={ogImage} />
+    {
+      og && ogPhoto && (
+        <>
+          <meta property="og:image" content={abs(og.src)} />
+          <meta property="og:image:width" content={String(og.attributes.width)} />
+          <meta property="og:image:height" content={String(og.attributes.height)} />
+          <meta property="og:image:alt" content={ogPhoto.alt} />
+        </>
+      )
+    }
     <meta name="twitter:card" content="summary_large_image" />
-
-    <!-- Performance: Preconnect to R2 CDN for faster image loading -->
-    <link rel="preconnect" href="https://pub-a92fe7c6ece0458c914ad88d5101a063.r2.dev" crossorigin />
-    <link rel="dns-prefetch" href="https://pub-a92fe7c6ece0458c914ad88d5101a063.r2.dev" />
+    {photos.length > 0 && <script is:inline type="application/ld+json" set:html={jsonLd} />}
 
 <!-- Cloudflare Web Analytics --><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "cbc08d848343432091433a18b2ea4a8a"}'></script><!-- End Cloudflare Web Analytics -->
   </head>
@@ -55,7 +113,7 @@ const ogImage = 'https://pub-a92fe7c6ece0458c914ad88d5101a063.r2.dev/full/1df73d
 
     <header class="intro">
       <p class="eyebrow">
-        <span class="dot" aria-hidden="true"></span>Photography<span id="photo-count" role="status" aria-live="polite"></span>
+        <span class="dot" aria-hidden="true"></span>Photography<span id="photo-count">{photos.length > 0 && `${photos.length} photo${photos.length === 1 ? '' : 's'}`}</span>
       </p>
       <h1 class="title">Stilllight</h1>
       <p class="lede">
@@ -64,13 +122,42 @@ const ogImage = 'https://pub-a92fe7c6ece0458c914ad88d5101a063.r2.dev/full/1df73d
       </p>
     </header>
 
-    <main id="app" aria-busy="true">
-      <div class="loader" id="loader" role="status" aria-live="polite">
-        <div class="spinner" aria-hidden="true"></div>
-        <p>Loading photos...</p>
-      </div>
-      <div class="grid" id="grid" role="list"></div>
-      <p class="empty" id="empty" role="status">No photos yet.</p>
+    <main id="app">
+      {
+        photos.length > 0 ? (
+          <ul class="grid" id="grid" aria-label="Photos">
+            {photos.map((p, i) => (
+              <li class="card">
+                {/* A real link to the large photo: it works without JavaScript, and search engines can follow it.
+                    With JavaScript, a plain click opens the lightbox instead. */}
+                <a class="card-link" href={p.large.src} data-index={i}>
+                  <picture>
+                    <source type="image/avif" srcset={p.grid.avifSrcset} sizes={GRID_SIZES} />
+                    <img
+                      src={p.grid.src}
+                      srcset={p.grid.srcset}
+                      sizes={GRID_SIZES}
+                      width={p.width}
+                      height={p.height}
+                      alt={p.alt}
+                      loading={i === 0 ? 'eager' : 'lazy'}
+                      fetchpriority={i === 0 ? 'high' : undefined}
+                      decoding="async"
+                    />
+                  </picture>
+                  <span class="card-overlay" aria-hidden="true">
+                    {overlayLines(p).map((line) => (
+                      <span>{line}</span>
+                    ))}
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p class="empty visible">No photos yet.</p>
+        )
+      }
     </main>
 
     <dialog id="dlg" aria-modal="true" aria-labelledby="dlg-title">
@@ -98,19 +185,13 @@ const ogImage = 'https://pub-a92fe7c6ece0458c914ad88d5101a063.r2.dev/full/1df73d
       <span>Published by Stilllight, a gallery that updates itself · <a href={home}>iamsushant.dev</a></span>
     </footer>
 
+    <script is:inline id="photo-data" type="application/json" set:html={lightboxData} />
     <script is:inline>
-      // Configuration constants
-      const MANIFEST_URL = "https://pub-a92fe7c6ece0458c914ad88d5101a063.r2.dev/manifest.json";
-      const CACHE_DURATION_MS = 60000; // 1 minute cache busting
+      // The grid is already in the HTML; this script only runs the lightbox.
       const FOCUS_DELAY_MS = 0; // Delay before focusing close button
       const NAVIGATION_DEBOUNCE_MS = 100; // Debounce for keyboard navigation
 
-      // Elements
       const grid = document.getElementById('grid');
-      const empty = document.getElementById('empty');
-      const loader = document.getElementById('loader');
-      const photoCount = document.getElementById('photo-count');
-      const mainApp = document.getElementById('app');
       const dlg = document.getElementById('dlg');
       const dlgImg = document.getElementById('dlg-img');
       const dlgTitle = document.getElementById('dlg-title');
@@ -120,8 +201,7 @@ const ogImage = 'https://pub-a92fe7c6ece0458c914ad88d5101a063.r2.dev/full/1df73d
       const prevBtn = document.getElementById('prev-btn');
       const nextBtn = document.getElementById('next-btn');
 
-      // State
-      let allItems = [];
+      const allItems = JSON.parse(document.getElementById('photo-data').textContent || '[]');
       let currentIndex = -1;
       let lastFocusedElement = null;
       const preloadedImages = new Map();
@@ -130,90 +210,32 @@ const ogImage = 'https://pub-a92fe7c6ece0458c914ad88d5101a063.r2.dev/full/1df73d
       // Preload adjacent images for faster navigation
       function preloadImage(url) {
         if (!url || preloadedImages.has(url)) return;
-
         const img = new Image();
         img.src = url;
         preloadedImages.set(url, img);
       }
 
       function preloadAdjacentImages(index) {
-        if (index > 0 && allItems[index - 1]?.full) {
-          preloadImage(allItems[index - 1].full);
-        }
-        if (index < allItems.length - 1 && allItems[index + 1]?.full) {
-          preloadImage(allItems[index + 1].full);
-        }
+        if (index > 0) preloadImage(allItems[index - 1]?.src);
+        if (index < allItems.length - 1) preloadImage(allItems[index + 1]?.src);
       }
 
-      // Parse EXIF date format (YYYY:MM:DD HH:MM:SS) to Date object
-      function parseExifDate(exifDateStr) {
-        if (!exifDateStr) return null;
-
-        // Try to parse EXIF format: "YYYY:MM:DD HH:MM:SS"
-        const exifMatch = exifDateStr.match(/^(\d{4}):(\d{2}):(\d{2})\s+(\d{2}):(\d{2}):(\d{2})$/);
-        if (exifMatch) {
-          const [, year, month, day, hour, minute, second] = exifMatch;
-          return new Date(year, month - 1, day, hour, minute, second);
-        }
-
-        // Fallback to standard date parsing
-        const date = new Date(exifDateStr);
-        return isNaN(date.getTime()) ? null : date;
+      // Parse EXIF date format (YYYY:MM:DD HH:MM:SS) or an ISO string, and show it as written.
+      function formatDate(value) {
+        const m = String(value).match(/^(\d{4}):(\d{2}):(\d{2})/);
+        const date = m ? new Date(Date.UTC(m[1], m[2] - 1, m[3])) : new Date(value);
+        if (isNaN(date.getTime())) return String(value).trim();
+        return date.toLocaleDateString('en-GB', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
       }
 
-      // Format EXIF data
-      function formatExifValue(key, value) {
-        if (!value) return null;
-        if (key === 'CreateDate' && value) {
-          const date = parseExifDate(value);
-          if (date) {
-            return date.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
-          }
-          return String(value).trim();
+      function formatExposure(value) {
+        const numeric = Number(value);
+        if (!Number.isNaN(numeric) && numeric > 0) {
+          if (numeric >= 1) return `${numeric}s`;
+          const denominator = Math.round(1 / numeric);
+          if (denominator) return `1/${denominator}s`;
         }
-        if (key === 'ExposureTime') {
-          const numeric = Number(value);
-          if (!Number.isNaN(numeric) && numeric > 0) {
-            if (numeric >= 1) return `${numeric}s`;
-            const denominator = Math.round(1 / numeric);
-            if (denominator) return `1/${denominator}s`;
-          }
-          return `${value}s`;
-        }
-        if (key === 'FNumber') return `f/${value}`;
-        if (key === 'ISO') return `ISO ${value}`;
-        return String(value).trim();
-      }
-
-      // Render EXIF metadata
-      function renderMetadata(item) {
-        if (!item.exif) return '';
-
-        // Camera Info
-        const camera = [];
-        if (item.exif.Make || item.exif.Model) {
-          const cameraRows = [];
-          if (item.exif.Make) cameraRows.push(`<div class="meta-row"><span class="meta-label">Camera</span><span class="meta-value">${escapeHtml(item.exif.Make)}</span></div>`);
-          if (item.exif.Model) cameraRows.push(`<div class="meta-row"><span class="meta-label">Model</span><span class="meta-value">${escapeHtml(item.exif.Model)}</span></div>`);
-          if (item.exif.LensModel) cameraRows.push(`<div class="meta-row"><span class="meta-label">Lens</span><span class="meta-value">${escapeHtml(item.exif.LensModel)}</span></div>`);
-          camera.push(`<div class="meta-section"><h3>Camera</h3>${cameraRows.join('')}</div>`);
-        }
-
-        // Settings
-        const settings = [];
-        const settingRows = [];
-        if (item.exif.ISO) settingRows.push(`<div class="meta-row"><span class="meta-label">ISO</span><span class="meta-value">${escapeHtml(formatExifValue('ISO', item.exif.ISO))}</span></div>`);
-        if (item.exif.FNumber) settingRows.push(`<div class="meta-row"><span class="meta-label">Aperture</span><span class="meta-value">${escapeHtml(formatExifValue('FNumber', item.exif.FNumber))}</span></div>`);
-        if (item.exif.ExposureTime) settingRows.push(`<div class="meta-row"><span class="meta-label">Shutter</span><span class="meta-value">${escapeHtml(formatExifValue('ExposureTime', item.exif.ExposureTime))}</span></div>`);
-        if (settingRows.length) settings.push(`<div class="meta-section"><h3>Settings</h3>${settingRows.join('')}</div>`);
-
-        // Date
-        const dateSection = [];
-        if (item.exif.CreateDate) {
-          dateSection.push(`<div class="meta-section"><h3>Date</h3><div class="meta-row"><span class="meta-label">Taken</span><span class="meta-value">${escapeHtml(formatExifValue('CreateDate', item.exif.CreateDate))}</span></div></div>`);
-        }
-
-        return [...camera, ...settings, ...dateSection].join('');
+        return `${value}s`;
       }
 
       function escapeHtml(value) {
@@ -226,94 +248,25 @@ const ogImage = 'https://pub-a92fe7c6ece0458c914ad88d5101a063.r2.dev/full/1df73d
           .replace(/'/g, '&#39;');
       }
 
-      function getDisplayTitle(item, includeIndex = false, index = 0) {
-        const exif = item?.exif || {};
-        const cameraParts = [exif.Make, exif.Model].filter(Boolean).join(' ');
-        if (cameraParts) return cameraParts;
-        if (exif.CreateDate) return formatExifValue('CreateDate', exif.CreateDate);
-        if (includeIndex) return `Photo ${index + 1}`;
-        return '';
-      }
+      const row = (label, value) =>
+        `<div class="meta-row"><span class="meta-label">${label}</span><span class="meta-value">${escapeHtml(value)}</span></div>`;
+      const section = (heading, rows) =>
+        rows.length ? `<div class="meta-section"><h3>${heading}</h3>${rows.join('')}</div>` : '';
 
-      function buildCardOverlay(item) {
-        const exif = item?.exif || {};
-        const lines = [];
-        const camera = [exif.Make, exif.Model].filter(Boolean).join(' ');
-        if (camera) lines.push(camera);
-
+      function renderMetadata(exif) {
+        if (!exif) return '';
+        const camera = [];
+        if (exif.Make) camera.push(row('Camera', exif.Make));
+        if (exif.Model) camera.push(row('Model', exif.Model));
+        if (exif.LensModel) camera.push(row('Lens', exif.LensModel));
         const settings = [];
-        if (exif.FNumber) settings.push(formatExifValue('FNumber', exif.FNumber));
-        if (exif.ExposureTime) settings.push(formatExifValue('ExposureTime', exif.ExposureTime));
-        if (exif.ISO) settings.push(formatExifValue('ISO', exif.ISO));
-        if (settings.length) lines.push(settings.join(' · '));
-
-        if (exif.CreateDate) lines.push(formatExifValue('CreateDate', exif.CreateDate));
-
-        if (!lines.length) return '';
-        return `<div class="card-overlay">${lines.map(line => `<p>${escapeHtml(line)}</p>`).join('')}</div>`;
+        if (exif.ISO) settings.push(row('ISO', `ISO ${exif.ISO}`));
+        if (exif.FNumber) settings.push(row('Aperture', `f/${exif.FNumber}`));
+        if (exif.ExposureTime) settings.push(row('Shutter', formatExposure(exif.ExposureTime)));
+        const date = exif.CreateDate ? [row('Taken', formatDate(exif.CreateDate))] : [];
+        return section('Camera', camera) + section('Settings', settings) + section('Date', date);
       }
 
-      // Render grid
-      function renderGrid() {
-        const items = allItems;
-        grid.innerHTML = '';
-
-        if (!items.length) {
-          empty.classList.add('visible');
-          empty.textContent = 'No photos yet.';
-          photoCount.textContent = '';
-          mainApp.setAttribute('aria-busy', 'false');
-          return;
-        }
-
-        empty.classList.remove('visible');
-        const countText = `${items.length} photo${items.length !== 1 ? 's' : ''}`;
-        photoCount.textContent = countText;
-        mainApp.setAttribute('aria-busy', 'false');
-
-        const frag = document.createDocumentFragment();
-        items.forEach((item, idx) => {
-          // Skip invalid items
-          if (!item || !item.thumb || !item.full) return;
-
-          const title = getDisplayTitle(item, true, idx);
-          const overlay = buildCardOverlay(item);
-          const safeAlt = escapeHtml(title);
-          const card = document.createElement('div');
-          card.className = 'card';
-          card.setAttribute('role', 'listitem');
-          card.dataset.index = idx;
-
-          // First 6 images: eager loading + fetchpriority for first image
-          // Rest: lazy loading for performance
-          const isFirstImage = idx === 0;
-          const isAboveFold = idx < 6;
-          const loadingAttr = isAboveFold ? 'eager' : 'lazy';
-          const fetchPriorityAttr = isFirstImage ? ' fetchpriority="high"' : '';
-          const decodingAttr = isAboveFold ? ' decoding="async"' : '';
-
-          card.innerHTML = `
-            <img loading="${loadingAttr}"${fetchPriorityAttr}${decodingAttr} src="${escapeHtml(item.thumb)}"
-                 srcset="${escapeHtml(item.thumb)} 480w, ${escapeHtml(item.full)} 1600w"
-                 sizes="(max-width: 600px) 100vw, 300px"
-                 alt="${safeAlt}">
-            ${overlay}
-          `;
-
-          // Handle image load/error states
-          const img = card.querySelector('img');
-          img.addEventListener('load', () => img.classList.add('loaded'));
-          img.addEventListener('error', () => {
-            img.classList.add('error');
-            img.alt = `${safeAlt} (failed to load)`;
-          });
-
-          frag.appendChild(card);
-        });
-        grid.appendChild(frag);
-      }
-
-      // Get all focusable elements in dialog
       function getFocusableElements() {
         return dlg.querySelectorAll(
           'button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
@@ -322,194 +275,112 @@ const ogImage = 'https://pub-a92fe7c6ece0458c914ad88d5101a063.r2.dev/full/1df73d
 
       // Trap focus inside dialog
       function trapFocus(e) {
-        if (!dlg.open) return;
-
-        const focusableElements = getFocusableElements();
-        if (focusableElements.length === 0) return;
-
-        const firstElement = focusableElements[0];
-        const lastElement = focusableElements[focusableElements.length - 1];
-
-        if (e.key === 'Tab') {
-          if (e.shiftKey) {
-            if (document.activeElement === firstElement) {
-              e.preventDefault();
-              lastElement.focus();
-            }
-          } else {
-            if (document.activeElement === lastElement) {
-              e.preventDefault();
-              firstElement.focus();
-            }
-          }
+        if (!dlg.open || e.key !== 'Tab') return;
+        const focusable = getFocusableElements();
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
         }
       }
 
-      // Open lightbox
       function openLightbox(index) {
-        // Bounds check
         if (index < 0 || index >= allItems.length) return;
-
         currentIndex = index;
         const item = allItems[currentIndex];
 
-        dlgImg.src = item.full;
-        const title = getDisplayTitle(item, true, index);
-        dlgImg.alt = title;
-        dlgTitle.textContent = title;
-        dlgMeta.innerHTML = renderMetadata(item);
+        dlgImg.width = item.width;
+        dlgImg.height = item.height;
+        dlgImg.src = item.src;
+        dlgImg.alt = item.alt;
+        dlgTitle.textContent = item.alt;
+        dlgMeta.innerHTML = renderMetadata(item.exif);
 
-        // Update nav buttons
         prevBtn.disabled = currentIndex === 0;
         nextBtn.disabled = currentIndex === allItems.length - 1;
+        dlgStatus.textContent = `Photo ${currentIndex + 1} of ${allItems.length}. ${item.alt}`;
 
-        // Announce to screen readers
-        const position = `Photo ${currentIndex + 1} of ${allItems.length}`;
-        dlgStatus.textContent = `${position}. ${title}`;
-
-        // Store last focused element and open dialog
-        lastFocusedElement = document.activeElement;
-        dlg.showModal();
-
-        // Preload adjacent images for faster navigation
+        if (!dlg.open) {
+          lastFocusedElement = document.activeElement;
+          dlg.showModal();
+          setTimeout(() => closeBtn.focus(), FOCUS_DELAY_MS);
+        }
         preloadAdjacentImages(index);
-
-        // Set focus to close button after opening
-        setTimeout(() => closeBtn.focus(), FOCUS_DELAY_MS);
       }
 
-      // Close lightbox
       function closeLightbox() {
         dlg.close();
-        // Restore focus to the element that opened the dialog
         if (lastFocusedElement) {
           lastFocusedElement.focus();
           lastFocusedElement = null;
         }
       }
 
-      // Navigate lightbox
       function navigateLightbox(direction) {
-        if (!allItems || allItems.length === 0) return;
-
         const newIndex = currentIndex + direction;
-        if (newIndex >= 0 && newIndex < allItems.length) {
-          openLightbox(newIndex);
-        }
+        if (newIndex >= 0 && newIndex < allItems.length) openLightbox(newIndex);
       }
 
-      // Debounced navigation for keyboard
-      function debouncedNavigate(direction) {
+      function debounced(fn) {
         if (navigationDebounceTimer) return;
-
-        navigateLightbox(direction);
+        fn();
         navigationDebounceTimer = setTimeout(() => {
           navigationDebounceTimer = null;
         }, NAVIGATION_DEBOUNCE_MS);
       }
 
-      // Debounced jump for Home/End keys
-      function debouncedJump(index) {
-        if (navigationDebounceTimer) return;
-
+      // Plain clicks open the lightbox; modified clicks (new tab and so on) keep the link's normal behaviour.
+      grid?.addEventListener('click', (e) => {
+        const link = e.target.closest('a.card-link');
+        if (!link || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        const index = parseInt(link.dataset.index, 10);
+        if (isNaN(index)) return;
+        e.preventDefault();
         openLightbox(index);
-        navigationDebounceTimer = setTimeout(() => {
-          navigationDebounceTimer = null;
-        }, NAVIGATION_DEBOUNCE_MS);
-      }
+      });
 
-      // Load photos
-      async function load() {
-        try {
-          loader.style.display = 'block';
-          // Use default caching but add cache-busting timestamp for manifest updates
-          const manifestUrl = `${MANIFEST_URL}?t=${Math.floor(Date.now() / CACHE_DURATION_MS)}`;
-          const res = await fetch(manifestUrl);
-
-          if (!res.ok) {
-            const errorMsg = `Failed to load photos (HTTP ${res.status})`;
-            throw new Error(errorMsg);
-          }
-
-          const data = await res.json();
-          if (!data || !Array.isArray(data.items)) {
-            throw new Error('Invalid manifest format');
-          }
-
-          allItems = data.items;
-
-          loader.style.display = 'none';
-          renderGrid();
-        } catch (e) {
-          loader.style.display = 'none';
-          empty.classList.add('visible');
-
-          // Provide more helpful error messages
-          if (e.name === 'TypeError' && e.message.includes('fetch')) {
-            empty.textContent = 'Network error. Please check your connection.';
-          } else if (e.message.includes('HTTP')) {
-            empty.textContent = e.message;
-          } else if (e.message.includes('Invalid manifest')) {
-            empty.textContent = 'Photo data is corrupted. Please try again later.';
-          } else {
-            empty.textContent = 'Could not load photos. Please try again.';
-          }
-
-          console.error('Photo loading error:', e);
-        }
-      }
-
-      // Event listeners
-      grid.addEventListener('click', e => {
-        const card = e.target.closest('.card');
-        if (!card) return;
-        const index = parseInt(card.dataset.index, 10);
-        if (!isNaN(index)) {
-          openLightbox(index);
-        }
+      grid?.querySelectorAll('img').forEach((img) => {
+        img.addEventListener('error', () => img.classList.add('error'), { once: true });
       });
 
       closeBtn.addEventListener('click', closeLightbox);
       prevBtn.addEventListener('click', () => navigateLightbox(-1));
       nextBtn.addEventListener('click', () => navigateLightbox(1));
 
-      // Keyboard navigation and focus trap
-      document.addEventListener('keydown', e => {
+      document.addEventListener('keydown', (e) => {
         if (!dlg.open) return;
-
-        // Handle keyboard navigation
         if (e.key === 'Escape') {
           e.preventDefault();
           closeLightbox();
         }
         if (e.key === 'ArrowLeft') {
           e.preventDefault();
-          debouncedNavigate(-1);
+          debounced(() => navigateLightbox(-1));
         }
         if (e.key === 'ArrowRight') {
           e.preventDefault();
-          debouncedNavigate(1);
+          debounced(() => navigateLightbox(1));
         }
         if (e.key === 'Home') {
           e.preventDefault();
-          debouncedJump(0);
+          debounced(() => openLightbox(0));
         }
         if (e.key === 'End') {
           e.preventDefault();
-          debouncedJump(allItems.length - 1);
+          debounced(() => openLightbox(allItems.length - 1));
         }
-
-        // Trap focus inside dialog
         trapFocus(e);
       });
 
       // Click backdrop to close
-      dlg.addEventListener('click', e => {
+      dlg.addEventListener('click', (e) => {
         if (e.target === dlg) closeLightbox();
       });
-
-      // Load on page load
-      load();
     </script>
   </body>
 </html>
