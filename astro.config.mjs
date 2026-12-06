@@ -1,5 +1,5 @@
 // @ts-check
-import { defineConfig, fontProviders } from 'astro/config';
+import { defineConfig } from 'astro/config';
 
 // One codebase, two builds:
 // - Cloudflare (default): served at iamsushant.dev/photos/. The base is /photos/, and the output goes to
@@ -20,36 +20,6 @@ export default defineConfig({
   image: {
     domains: ['pub-a92fe7c6ece0458c914ad88d5101a063.r2.dev'],
   },
-  // The same faces as iamsushant.dev, self-hosted with metric-matched fallbacks.
-  experimental: {
-    fonts: [
-      {
-        provider: fontProviders.fontsource(),
-        name: 'Instrument Serif',
-        cssVariable: '--font-instrument',
-        weights: [400],
-        styles: ['normal'],
-        subsets: ['latin'],
-        fallbacks: ['Georgia', 'serif'],
-      },
-      {
-        provider: fontProviders.fontsource(),
-        name: 'Geist',
-        cssVariable: '--font-geist',
-        weights: [400], // the gallery only uses 400; a static file is smaller than the variable range
-        styles: ['normal'],
-        subsets: ['latin'],
-        fallbacks: ['system-ui', 'sans-serif'],
-      },
-      {
-        provider: fontProviders.fontsource(),
-        name: 'Geist Mono',
-        cssVariable: '--font-geist-mono',
-        weights: [400], // the gallery only uses 400; a static file is smaller than the variable range
-        styles: ['normal'],
-        subsets: ['latin'],
-        fallbacks: ['ui-monospace', 'monospace'],
-      },
-    ],
-  },
+  // The same type as iamsushant.dev: Charter (a system font) for text, and D-DIN for labels and the sign,
+  // loaded with @font-face from src/assets/fonts (see gallery.css).
 });
