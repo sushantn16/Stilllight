@@ -1,28 +1,49 @@
-/* Tokens shared with iamsushant.dev: warm paper and ink, one terracotta accent, light or dark by system. */
+/* Type shared with iamsushant.dev. D-DIN (Datto, SIL OFL 1.1, licence in src/assets/fonts) is street-sign and
+   technical-drawing lettering: the sign, the top bar, labels. Text is in Charter, already on the reader's device. */
+@font-face {
+  font-family: 'D-DIN';
+  src: url('../assets/fonts/D-DIN.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'D-DIN';
+  src: url('../assets/fonts/D-DIN-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'D-DIN fallback';
+  src: local('Arial Narrow'), local('ArialNarrow'), local('Arial');
+  size-adjust: 94%;
+}
+
+/* Tokens shared with iamsushant.dev: paper, inks and Berliner Blau. In the dark the paper is a night sky. */
 :root {
   color-scheme: light dark;
 
-  --paper: light-dark(oklch(97.6% 0.006 85), oklch(17.5% 0.005 75));
-  --ink: light-dark(oklch(21% 0.012 70), oklch(94% 0.008 85));
-  --ink-2: light-dark(oklch(42% 0.012 70), oklch(76% 0.01 85));
-  --ink-3: light-dark(oklch(52% 0.01 70), oklch(63% 0.01 85));
-  --rule: light-dark(oklch(89% 0.008 85), oklch(28% 0.006 85));
-  --accent: light-dark(oklch(52% 0.165 38), oklch(75% 0.13 50));
-  --card-bg: light-dark(oklch(93% 0.006 85), oklch(22% 0.005 75));
+  --paper: light-dark(oklch(99.2% 0.002 250), oklch(19% 0.03 260));
+  --ink: light-dark(oklch(21% 0.015 258), oklch(94% 0.01 250));
+  --ink-2: light-dark(oklch(38% 0.015 258), oklch(82% 0.015 250));
+  --ink-3: light-dark(oklch(46% 0.015 258), oklch(73% 0.02 250));
+  --rule: light-dark(oklch(89% 0.008 258), oklch(31% 0.03 260));
+  --accent: light-dark(oklch(40% 0.11 256), oklch(80% 0.085 245));
+  --card-bg: light-dark(oklch(95% 0.006 250), oklch(23% 0.03 260));
 
-  --serif: var(--font-instrument), Georgia, serif;
-  --sans: var(--font-geist), system-ui, sans-serif;
-  --mono: var(--font-geist-mono), ui-monospace, monospace;
+  --serif: Charter, 'Bitstream Charter', 'Sitka Text', Cambria, serif;
+  --din: 'D-DIN', 'D-DIN fallback', 'Arial Narrow', sans-serif;
 
   --gutter: clamp(1.25rem, 5vw, 3.5rem);
   --gap: 14px;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 
-  /* The lightbox stays dark in both schemes: photos read best on near-black. */
-  --lb-bg: oklch(15% 0.005 75);
-  --lb-fg: oklch(94% 0.008 85);
-  --lb-muted: oklch(68% 0.01 85);
-  --lb-rule: oklch(30% 0.006 85);
+  /* The lightbox stays dark in both schemes: photos read best on a near-neutral black. */
+  --lb-bg: oklch(15% 0.01 260);
+  --lb-fg: oklch(94% 0.008 250);
+  --lb-muted: oklch(72% 0.012 250);
+  --lb-rule: oklch(30% 0.012 260);
 }
 
 * {
@@ -35,7 +56,7 @@ body {
   margin: 0;
   background: var(--paper);
   color: var(--ink);
-  font: 16px/1.6 var(--sans);
+  font: 1.0625rem/1.6 var(--serif);
   -webkit-font-smoothing: antialiased;
   min-height: 100vh;
   display: flex;
@@ -43,7 +64,7 @@ body {
 }
 
 ::selection {
-  background: color-mix(in oklch, var(--accent) 28%, transparent);
+  background: light-dark(oklch(91% 0.045 245), oklch(33% 0.06 258));
 }
 
 :focus-visible {
@@ -57,7 +78,7 @@ body {
 .site-bar {
   view-transition-name: site-bar;
   width: 100%;
-  max-width: 70rem;
+  max-width: 76rem;
   margin: 0 auto;
   padding: 1.5rem var(--gutter);
   display: flex;
@@ -67,16 +88,24 @@ body {
 }
 
 .site-name {
-  font: 400 1.35rem/1 var(--serif);
-  letter-spacing: -0.01em;
+  font: 700 1.125rem/1 var(--din);
+  letter-spacing: 0.01em;
+  white-space: nowrap;
   color: var(--ink);
   text-decoration: none;
 }
 
 .site-bar nav {
   display: flex;
-  gap: 1.5rem;
-  font: 400 0.8rem/1 var(--mono);
+  gap: 1.25rem;
+  font: 400 0.9375rem/1 var(--din);
+  letter-spacing: 0.02em;
+}
+
+@media (min-width: 40rem) {
+  .site-bar nav {
+    gap: 1.5rem;
+  }
 }
 
 .site-bar nav a {
@@ -105,43 +134,43 @@ body {
 
 .intro {
   width: 100%;
-  max-width: 70rem;
+  max-width: 76rem;
   margin: 0 auto;
-  padding: clamp(3rem, 9vw, 6rem) var(--gutter) clamp(2rem, 5vw, 3rem);
+  padding: clamp(2.5rem, 8vw, 5rem) var(--gutter) clamp(2rem, 5vw, 3rem);
 }
 
-.eyebrow {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  font: 400 0.8rem var(--mono);
-  color: var(--ink-2);
-}
-
-.dot {
-  width: 0.45rem;
-  height: 0.45rem;
-  border-radius: 50%;
-  background: var(--accent);
-}
-
-#photo-count:not(:empty)::before {
-  content: ' · ';
-}
-
+/* The title is the shop's sign, lettered like the one on the drawing of No. 16. */
 .title {
-  view-transition-name: photos-heading;
-  margin: 1.25rem 0 1.5rem;
-  font: 400 clamp(3.5rem, 11vw, 8rem) / 0.9 var(--serif);
-  letter-spacing: -0.035em;
+  width: fit-content;
+  margin: 0 0 1.5rem;
+}
+
+.sign {
+  display: block;
+  padding: 0.35em 0.7em 0.3em 0.88em;
+  border: 2px solid var(--ink);
+  font: 700 clamp(1.9rem, 6vw, 3.25rem) / 1 var(--din);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
 }
 
 .lede {
-  max-width: 36rem;
-  font-size: clamp(1.1rem, 2vw, 1.3rem);
-  line-height: 1.45;
+  max-width: 38rem;
+  font-size: 1.125rem;
+  line-height: 1.6;
   color: var(--ink-2);
   text-wrap: pretty;
+}
+
+.lede a {
+  color: var(--ink);
+  text-decoration: underline 1px color-mix(in oklch, currentColor 40%, transparent);
+  text-underline-offset: 0.2em;
+}
+
+.lede a:hover {
+  color: var(--accent);
+  text-decoration-color: currentColor;
 }
 
 /* ---------- empty state ---------- */
@@ -197,10 +226,8 @@ main {
   break-inside: avoid;
   margin-bottom: var(--gap);
   background: var(--card-bg);
-  border-radius: 0.5rem;
   overflow: hidden;
   cursor: pointer;
-  transition: transform 0.3s var(--ease), box-shadow 0.3s var(--ease);
   /* Closing a photo links back to its card; land it mid-screen rather than at the very top. */
   scroll-margin-block: 30vh;
   /* No content-visibility here: without an intrinsic size, off-screen cards collapse to 0px, so the
@@ -219,11 +246,6 @@ main {
   outline: 2px solid var(--accent);
 }
 
-.card:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 14px 40px color-mix(in oklch, var(--ink) 18%, transparent);
-}
-
 .card picture {
   display: block;
 }
@@ -233,7 +255,7 @@ main {
   height: auto;
   display: block;
   background: var(--card-bg);
-  transition: filter 0.3s ease, transform 0.4s var(--ease), opacity 0.3s ease;
+  transition: filter 0.3s ease, opacity 0.3s ease;
 }
 
 .card img.error {
@@ -242,8 +264,7 @@ main {
 }
 
 .card:hover img {
-  filter: brightness(0.7);
-  transform: scale(1.03);
+  filter: brightness(0.72);
 }
 
 .card:hover img.error {
@@ -258,7 +279,7 @@ main {
   align-items: flex-start;
   gap: 2px;
   padding: 1rem 1.1rem;
-  color: oklch(97% 0.006 85);
+  color: oklch(97% 0.004 250);
   text-align: left;
   opacity: 0 !important;
   visibility: hidden !important;
@@ -270,8 +291,8 @@ main {
 .card-overlay span {
   display: block;
   margin: 0;
-  font: 0.72rem/1.5 var(--mono);
-  letter-spacing: 0.01em;
+  font: 0.8125rem/1.45 var(--din);
+  letter-spacing: 0.02em;
 }
 
 .card:hover .card-overlay,
@@ -319,7 +340,7 @@ body:has(.lightbox:target) {
   max-width: 1400px;
   max-height: 95vh;
   overflow: hidden;
-  border-radius: 1rem;
+  border-radius: 0.25rem;
   background: var(--lb-bg);
   color: var(--lb-fg);
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
@@ -384,22 +405,23 @@ body:has(.lightbox:target) {
 
 .lb-count {
   margin-bottom: 10px;
-  font: 400 0.72rem var(--mono);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font: 400 0.875rem var(--din);
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
   color: var(--lb-muted);
 }
 
 .lb-full {
   display: inline-block;
   margin-top: 4px;
-  font: 400 0.8rem var(--mono);
+  font: 400 0.9375rem var(--din);
+  letter-spacing: 0.02em;
   color: var(--lb-fg);
   text-underline-offset: 3px;
 }
 
 .lb-title {
-  font: 400 1.35rem/1.2 var(--serif);
+  font: 400 1.2rem/1.4 var(--serif);
   margin-bottom: 20px;
   word-break: break-word;
 }
@@ -409,9 +431,8 @@ body:has(.lightbox:target) {
 }
 
 .meta-section h3 {
-  font: 400 0.72rem var(--mono);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  font: 700 0.875rem var(--din);
+  letter-spacing: 0.02em;
   color: var(--lb-muted);
   margin-bottom: 12px;
 }
@@ -423,7 +444,8 @@ body:has(.lightbox:target) {
   gap: 12px;
   padding: 8px 0;
   border-bottom: 1px solid var(--lb-rule);
-  font-size: 0.9rem;
+  font: 400 0.9375rem var(--din);
+  letter-spacing: 0.02em;
 }
 
 .meta-row:last-child {
@@ -446,8 +468,7 @@ body:has(.lightbox:target) {
   color: var(--lb-fg);
   flex: 0 1 auto;
   margin-left: 12px;
-  font-family: var(--mono);
-  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .lb-close {
@@ -465,7 +486,7 @@ body:has(.lightbox:target) {
   border: 0;
   background: rgba(0, 0, 0, 0.6);
   color: #fff;
-  border-radius: 0.6rem;
+  border-radius: 0.25rem;
   cursor: pointer;
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
@@ -524,26 +545,28 @@ body:has(.lightbox:target) {
 body > footer {
   /* Same edges as the text above: 70rem minus the gutters, so the rule lines up with the content. */
   width: calc(100% - 2 * var(--gutter));
-  max-width: calc(70rem - 2 * var(--gutter));
+  max-width: calc(76rem - 2 * var(--gutter));
   margin: auto auto 0;
-  padding: 2rem 0 3rem;
+  padding: 1.5rem 0 max(4rem, env(safe-area-inset-bottom));
   border-top: 1px solid var(--rule);
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  gap: 0.75rem 2rem;
-  font: 400 0.72rem/1.6 var(--mono);
+  gap: 0.5rem 2rem;
+  font: 400 0.8125rem/1.35 var(--din);
+  letter-spacing: 0.02em;
   color: var(--ink-3);
 }
 
 body > footer a {
-  color: var(--ink-2);
-  text-decoration: underline 1px var(--rule);
-  text-underline-offset: 0.24em;
+  color: var(--ink-3);
+  text-decoration: underline 1px color-mix(in oklch, currentColor 40%, transparent);
+  text-underline-offset: 0.2em;
 }
 
 body > footer a:hover {
-  text-decoration-color: var(--accent);
+  color: var(--accent);
+  text-decoration-color: currentColor;
 }
 
 .sr-only {
@@ -561,14 +584,14 @@ body > footer a:hover {
 /* ---------- motion ---------- */
 
 @media (prefers-reduced-motion: no-preference) {
-  /* Page-to-page transitions with iamsushant.dev: the top bar stays put, the active-page line slides,
-     and the portfolio's "Photography" heading grows into this title. */
+  /* Page-to-page transitions with iamsushant.dev: a short cross-fade, the top bar stays put, the active-page
+     line slides. Nothing flies across the screen. */
   @view-transition {
     navigation: auto;
   }
 
   ::view-transition-group(*) {
-    animation-duration: 0.45s;
+    animation-duration: 0.25s;
     animation-timing-function: var(--ease);
   }
 }
