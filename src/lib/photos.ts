@@ -10,12 +10,12 @@ export const R2_PUBLIC_URL = 'https://pub-a92fe7c6ece0458c914ad88d5101a063.r2.de
 const MANIFEST_URL = `${R2_PUBLIC_URL}/manifest.json`;
 
 /** Grid widths, and how wide a card is at each breakpoint in gallery.css (columns, gutter and gap).
- * The widest card is about 360 CSS px, so 800 covers 2x screens. Above 2x the extra pixels aren't
+ * The widest card is about 360 CSS px (one column on a phone; 4 columns top out near 265px in the 76rem grid), so 800 covers 2x screens. Above 2x the extra pixels aren't
  * visible, and a 1200w file costs a 3x phone roughly twice the bytes. */
 const GRID_WIDTHS = [400, 600, 800];
 const GRID_WIDTH = 800;
 export const GRID_SIZES =
-  '(max-width: 480px) calc(100vw - 2.5rem), (max-width: 768px) 45vw, (max-width: 1200px) 30vw, min(22vw, 320px)';
+  '(max-width: 480px) calc(100vw - 2.5rem), (max-width: 768px) 45vw, (max-width: 1200px) 30vw, min(22vw, 270px)';
 const LARGE_WIDTH = 1600;
 
 export interface Exif {
