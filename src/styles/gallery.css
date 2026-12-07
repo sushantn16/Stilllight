@@ -27,7 +27,7 @@
   --paper: light-dark(oklch(99.2% 0.002 250), oklch(19% 0.03 260));
   --ink: light-dark(oklch(21% 0.015 258), oklch(94% 0.01 250));
   --ink-2: light-dark(oklch(38% 0.015 258), oklch(82% 0.015 250));
-  --ink-3: light-dark(oklch(46% 0.015 258), oklch(73% 0.02 250));
+  --ink-3: light-dark(oklch(42% 0.015 258), oklch(77% 0.02 250));
   --rule: light-dark(oklch(89% 0.008 258), oklch(31% 0.03 260));
   --accent: light-dark(oklch(40% 0.11 256), oklch(80% 0.085 245));
   --card-bg: light-dark(oklch(95% 0.006 250), oklch(23% 0.03 260));
@@ -195,7 +195,8 @@ main {
 /* ---------- masonry grid ---------- */
 
 .grid {
-  max-width: 88rem;
+  /* Same column as the bar, the intro and the footer, so every left edge lines up. */
+  max-width: 76rem;
   margin: 0 auto 80px;
   padding: 0 var(--gutter);
   column-count: 4;
@@ -553,7 +554,7 @@ body > footer {
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 0.5rem 2rem;
-  font: 400 0.8125rem/1.35 var(--din);
+  font: 400 0.875rem/1.35 var(--din);
   letter-spacing: 0.02em;
   color: var(--ink-3);
 }
